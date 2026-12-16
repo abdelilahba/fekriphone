@@ -469,6 +469,67 @@ export class AppComponent implements OnInit, OnDestroy {
         });
         localStorage.setItem('update_msg_v4_midnight_vente_search', 'true');
       }, 2000);
+      return;
+    }
+
+    // v5: Credit / Doyon support in Avances (with delay apology)
+    const seenV5 = localStorage.getItem('update_msg_v5_avances_credit');
+    if (!seenV5) {
+      setTimeout(async () => {
+        if (Swal.isVisible()) return;
+        await Swal.fire({
+          title: '💰 تحديث جديد — الكريدي فـ الدفع (أربكة)!',
+          html: `
+            <div style="text-align: right; line-height: 2.1; font-size: 14px; direction: rtl;">
+              <div style="background: linear-gradient(135deg, #fff7ed, #fef3c7); border: 1px solid #f59e0b; border-radius: 12px; padding: 14px; margin-bottom: 12px; color: #92400e;">
+                <b style="font-size: 15px;">🙏 كنعتاذرو بزاف على التأخير ديال هاد التحديث!</b><br>
+                <span style="font-size: 13px;">
+                  سمحو لينا تعطلنا عليكم فهاد الـ Mise à jour — شكراً على الصبر والتفهم ديالكم. دابا الميزة واجدة وتقدروا تخدمو بيها عادي!
+                </span>
+              </div>
+
+              <div style="background: linear-gradient(135deg, #1e1b4b, #312e81); border-radius: 12px; padding: 14px; margin-bottom: 12px;">
+                <b style="font-size: 15px; color: #fff;">🆕 شنو تزاد فـ صفحة "دفع (أربكة)"؟</b><br>
+                <span style="color: #c7d2fe; font-size: 13px;">دابا ولات فيها خدمة الكريدي (الديون) بحال المبيعات والإصلاحات!</span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #f59e0b; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                💳 <b>تفعيل الكريدي فـ الدفع:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  ملي تزيد شي دفع جديد والزبون ما خلصش المبلغ كولشي، كوشي خانة
+                  <b>"💳 كريدي؟ (الزبون ما خلصش كولشي)"</b>.
+                </span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #3b82f6; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                👤 <b>الزبون والمبلغ المؤدى دابا:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  اختار الزبون (ولا كتب إسم جديد كيتسجل أوتوماتيكياً مع رقم الهاتف للواتساب)،
+                  ودخل <b>شحال خلص دابا</b> — والسيسطيم كيحسب <b>الباقي (كريدي)</b> راسو.
+                </span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #10b981; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                💵 <b>حساب الصندوق والديون مقاد 100%:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  غير الفلوس لي تدخلت كاش دابا هي لي كتتحسب فـ <b>الصندوق</b>، والباقي كيتقيد فـ صفحة
+                  <b>الديون</b> بوصف <b>"دفع: ..."</b>.
+                </span>
+              </div>
+
+              <div style="background: linear-gradient(135deg, #f0fdf4, #dcfce7); border-radius: 8px; padding: 10px; font-size: 13px; color: #15803d; font-weight: 600;">
+                ✅ فـ الجدول كيبان الباقي، وملي يخلص فـ الديون كيتبدل أوتوماتيكياً لـ "تخلص ✅"!
+              </div>
+            </div>
+          `,
+          icon: 'info',
+          confirmButtonText: 'واخا، تبارك الله عليكم! 👍',
+          confirmButtonColor: '#f59e0b',
+          showCloseButton: true,
+          width: 540
+        });
+        localStorage.setItem('update_msg_v5_avances_credit', 'true');
+      }, 2000);
     }
   }
 

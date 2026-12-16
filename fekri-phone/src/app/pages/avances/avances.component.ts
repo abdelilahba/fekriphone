@@ -5,7 +5,7 @@ import { BehaviorSubject } from 'rxjs';
 import { SupabaseService } from '../../core/services/supabase.service';
 import { AuthService } from '../../core/services/auth.service';
 import Swal from 'sweetalert2';
-import { Avance } from '../../core/models/models';
+import { Avance, Client } from '../../core/models/models';
 import { DateUtils } from '../../core/utils/date.utils';
 
 @Component({
@@ -32,9 +32,112 @@ export class AvancesComponent implements OnInit {
   categoriesAvance = ['تسبيق إصلاح (عربون)', 'تسبيق بيع', 'أخرى'];
   form = { id: '', description: '', montant: 0, categorie: '', date: '' };
 
+  // Credit fields
+  isCredit = false;
+  montantPaye: number | null = 0;
+  nomClient = '';
+  telephoneClient = '';
+  clients: Client[] = [];
+  filteredClients: Client[] = [];
+  creditMap: Map<string, { nom_client: string; montant: number; montant_paye: number; est_paye: boolean }> = new Map();
+
   constructor(private supabase: SupabaseService, private auth: AuthService) {}
 
-  ngOnInit() { this.loadData(); }
+  ngOnInit() {
+    this.loadData();
+    this.loadClients();
+    this.loadCreditsForAvances();
+  }
+
+  async loadClients() {
+    try {
+      this.clients = await this.supabase.getClients();
+    } catch {}
+  }
+
+  filterClients() {
+    const q = this.nomClient.trim().toLowerCase();
+    if (!q) {
+      this.filteredClients = [];
+      return;
+    }
+    this.filteredClients = this.clients
+      .filter(c => c.nom.toLowerCase().includes(q) || (c.telephone && c.telephone.includes(q)))
+      .slice(0, 6);
+  }
+
+  selectClient(c: Client) {
+    this.nomClient = c.nom;
+    if (c.telephone) {
+      this.telephoneClient = c.telephone;
+    }
+    this.filteredClients = [];
+  }
+
+  onCreditToggle() {
+    if (this.isCredit) {
+      this.montantPaye = 0;
+    } else {
+      this.nomClient = '';
+      this.telephoneClient = '';
+      this.montantPaye = 0;
+      this.filteredClients = [];
+    }
+  }
+
+  get cashPaye(): number {
+    const total = Math.max(0, Number(this.form.montant) || 0);
+    const paid = Math.max(0, Number(this.montantPaye ?? 0) || 0);
+    return Math.min(paid, total);
+  }
+
+  get resteCredit(): number {
+    if (!this.isCredit) return 0;
+    const total = Math.max(0, Number(this.form.montant) || 0);
+    return Math.max(0, total - this.cashPaye);
+  }
+
+  async loadCreditsForAvances() {
+    try {
+      const credits = await this.supabase.getCredits();
+      const map = new Map<string, { nom_client: string; montant: number; montant_paye: number; est_paye: boolean }>();
+      for (const c of credits) {
+        if (c.description && c.description.startsWith('دفع: ')) {
+          const desc = c.description.replace(/^دفع:\s*/, '').trim();
+          const dateKey = c.date ? c.date.substring(0, 10) : '';
+          const key = `${desc}|${dateKey}`;
+          const existing = map.get(key);
+          if (!existing) {
+            map.set(key, {
+              nom_client: c.nom_client,
+              montant: Number(c.montant) || 0,
+              montant_paye: Number(c.montant_paye) || 0,
+              est_paye: c.est_paye
+            });
+          } else {
+            existing.montant += Number(c.montant) || 0;
+            existing.montant_paye += Number(c.montant_paye) || 0;
+            existing.est_paye = existing.est_paye && c.est_paye;
+          }
+        }
+      }
+      this.creditMap = map;
+    } catch {}
+  }
+
+  getCreditInfo(d: Avance) {
+    const dateKey = d.date ? d.date.substring(0, 10) : '';
+    return this.creditMap.get(`${(d.description || '').trim()}|${dateKey}`) || null;
+  }
+
+  getCreditReste(info: { montant: number; montant_paye: number }): number {
+    return Math.max(0, info.montant - info.montant_paye);
+  }
+
+  getTotalAvance(d: Avance): number {
+    const info = this.getCreditInfo(d);
+    return Number(d.montant) + (info ? info.montant : 0);
+  }
 
   async loadData() {
     try {
@@ -93,12 +196,22 @@ export class AvancesComponent implements OnInit {
     }
 
     this.editMode = false;
+    this.isCredit = false;
+    this.montantPaye = 0;
+    this.nomClient = '';
+    this.telephoneClient = '';
+    this.filteredClients = [];
     this.form = { id: '', description: '', montant: 0, categorie: '', date: DateUtils.getWorkingDate() };
     this.showModal = true;
   }
 
   openEdit(d: Avance) {
     this.editMode = true;
+    this.isCredit = false;
+    this.montantPaye = 0;
+    this.nomClient = '';
+    this.telephoneClient = '';
+    this.filteredClients = [];
     this.form = { id: d.id, description: d.description, montant: d.montant, categorie: d.categorie || '', date: d.date };
     this.showModal = true;
   }
@@ -106,22 +219,80 @@ export class AvancesComponent implements OnInit {
   closeModal() { this.showModal = false; }
 
   async save() {
-    if (!this.form.description || !this.form.montant) {
+    const desc = this.form.description.trim();
+    const totalMontant = Number(this.form.montant);
+    if (!desc || !totalMontant || totalMontant <= 0) {
       this.showToast('خصك تدخل الوصف والمبلغ', 'error');
       return;
     }
+
+    if (!this.editMode && this.isCredit) {
+      if (!this.nomClient.trim()) {
+        this.showToast('خصك تدخل اسم الزبون للكريدي', 'error');
+        return;
+      }
+      const enteredPaid = Number(this.montantPaye ?? 0);
+      if (isNaN(enteredPaid) || enteredPaid < 0 || enteredPaid > totalMontant) {
+        this.showToast('المبلغ المؤدى خصو يكون بين 0 و المبلغ الكلي', 'error');
+        return;
+      }
+    }
+
     try {
-      const data = { description: this.form.description, montant: this.form.montant, categorie: this.form.categorie || null, date: this.form.date };
+      const uid = this.auth.currentUser?.id;
+      const workingDate = this.form.date || DateUtils.getWorkingDate();
+
       if (this.editMode) {
+        const data = {
+          description: desc,
+          montant: totalMontant,
+          categorie: this.form.categorie || null,
+          date: workingDate
+        };
         await this.supabase.updateAvance(this.form.id, data);
         this.showToast('تعدل بنجاح ✅', 'success');
       } else {
-        const uid = this.auth.currentUser?.id;
+        const cashPaid = this.isCredit ? this.cashPaye : totalMontant;
+        const reste = this.isCredit ? Math.max(0, totalMontant - cashPaid) : 0;
+
+        const data = {
+          description: desc,
+          montant: cashPaid,
+          categorie: this.form.categorie || null,
+          date: workingDate
+        };
         await this.supabase.addAvance(data, uid);
+
+        if (this.isCredit && reste > 0) {
+          const cleanName = this.nomClient.trim();
+          const cleanPhone = this.telephoneClient.trim() || null;
+          let client = this.clients.find(c => c.nom.toLowerCase() === cleanName.toLowerCase());
+          if (!client) {
+            try {
+              client = await this.supabase.addClient({
+                nom: cleanName,
+                telephone: cleanPhone
+              });
+            } catch {}
+          }
+          await this.supabase.addCredit({
+            client_id: client?.id || null,
+            nom_client: cleanName,
+            telephone_client: cleanPhone || client?.telephone || null,
+            description: `دفع: ${desc}`,
+            montant: reste,
+            montant_paye: 0,
+            est_paye: false,
+            type_credit: 'produit',
+            date: workingDate
+          }, uid);
+          await this.loadClients();
+        }
         this.showToast('تزاد بنجاح ✅', 'success');
       }
       this.closeModal();
       await this.loadData();
+      await this.loadCreditsForAvances();
     } catch (error) {
       this.showToast('وقع مشكل', 'error');
     }
@@ -144,6 +315,7 @@ export class AvancesComponent implements OnInit {
       await this.supabase.deleteAvance(d.id, uid);
       this.showToast('تمسح ✅', 'success');
       await this.loadData();
+      await this.loadCreditsForAvances();
     } catch (error) {
       this.showToast('وقع مشكل', 'error');
     }
