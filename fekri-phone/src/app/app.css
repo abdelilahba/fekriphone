@@ -1008,3 +1008,33 @@
   50% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(124, 58, 237, 0); }
   100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(124, 58, 237, 0); }
 }
+
+.quick-withdraw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.quick-withdraw-chip {
+  border: 1px solid var(--border);
+  background: var(--bg-main);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.quick-withdraw-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.quick-withdraw-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}

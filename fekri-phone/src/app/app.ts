@@ -9,6 +9,7 @@ import { LayoutService } from './core/services/layout.service';
 import { RefreshService } from './core/services/refresh.service';
 import { AiAssistant } from './components/ai-assistant/ai-assistant';
 import { DateUtils } from './core/utils/date.utils';
+import { DepenseSuggestionUtils } from './core/utils/depense-suggestions.utils';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { filter } from 'rxjs/operators';
 import Swal from 'sweetalert2';
@@ -530,6 +531,59 @@ export class AppComponent implements OnInit, OnDestroy {
         });
         localStorage.setItem('update_msg_v5_avances_credit', 'true');
       }, 2000);
+      return;
+    }
+
+    // v6: Quick descriptions & autocomplete in Depenses + Quick Withdraw
+    const seenV6 = localStorage.getItem('update_msg_v6_depenses_quick_desc');
+    if (!seenV6) {
+      setTimeout(async () => {
+        if (Swal.isVisible()) return;
+        await Swal.fire({
+          title: '💸 تحديث جديد — تسهيل تسجيل المصاريف!',
+          html: `
+            <div style="text-align: right; line-height: 2.1; font-size: 14px; direction: rtl;">
+              <div style="background: linear-gradient(135deg, #1e1b4b, #312e81); border-radius: 12px; padding: 14px; margin-bottom: 12px;">
+                <b style="font-size: 15px; color: #fff;">🆕 ما بقيتيش تعاود تكتب الوصف كل مرة!</b><br>
+                <span style="color: #c7d2fe; font-size: 13px;">دابا تسجيل المصاريف ولا أسرع بكثير بضغطة وحدة!</span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #3b82f6; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                ⚡ <b>أزرار الاختيار السريع:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  فصفحة <b>المصاريف</b> (وحتى فـ <b>السحب السريع</b> من الصندوق)، غتلقا تحت خانة الوصف
+                  أزرار ديال الأوصاف لي كتستعمل ديما (بحال <b>قهوة، كراء، ماء وضوء، نقل...</b>) — غير كليكي عليها ويتعمر الوصف بوحدو!
+                </span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #8b5cf6; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                🔍 <b>اقتراحات ذكية فاش كتكتب:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  غير تكليكي على خانة <b>الوصف</b> ولا تبدا تكتب، كتطلع لك قائمة بأي مصروف قيدتيه قبل —
+                  والسيسطيم كيختار <b>النوع</b> بوحدو وكيدوزك نيشان لخانة <b>المبلغ</b>.
+                </span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #10b981; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                💡 <b>تذكير بآخر ثمن:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  إلى اختاريتي شي مصروف متكرر، كيبان ليك تحت المبلغ آخر ثمن تستعمل باش تطبقو بضغطة وحدة إلا كان نفسو.
+                </span>
+              </div>
+
+              <div style="background: linear-gradient(135deg, #f0fdf4, #dcfce7); border-radius: 8px; padding: 10px; font-size: 13px; color: #15803d; font-weight: 600;">
+                ✅ أي وصف جديد كتقيدو مرة وحدة، كيتزاد أوتوماتيكياً فـ اللائحة ديال الاختيار السريع!
+              </div>
+            </div>
+          `,
+          icon: 'info',
+          confirmButtonText: 'مزيان، فهمت! 👍',
+          confirmButtonColor: '#3b82f6',
+          showCloseButton: true,
+          width: 540
+        });
+        localStorage.setItem('update_msg_v6_depenses_quick_desc', 'true');
+      }, 2000);
     }
   }
 
@@ -939,6 +993,7 @@ export class AppComponent implements OnInit, OnDestroy {
   withdrawReason = '';
   withdrawLoading = false;
   withdrawError = '';
+  quickWithdrawReasons: string[] = [];
 
   // --- Feedback ---
   showFeedbackModal = false;
@@ -1005,7 +1060,21 @@ export class AppComponent implements OnInit, OnDestroy {
     this.withdrawAmount = null;
     this.withdrawReason = '';
     this.withdrawError = '';
+    this.quickWithdrawReasons = DepenseSuggestionUtils.buildSuggestions([]).slice(0, 6).map(s => s.description);
     this.showQuickWithdrawModal = true;
+    this.loadQuickWithdrawReasons();
+  }
+
+  private async loadQuickWithdrawReasons() {
+    try {
+      const depenses = await this.supabase.getDepenses();
+      this.quickWithdrawReasons = DepenseSuggestionUtils.buildSuggestions(depenses).slice(0, 6).map(s => s.description);
+      this.cdr.detectChanges();
+    } catch {}
+  }
+
+  selectQuickWithdrawReason(reason: string) {
+    this.withdrawReason = reason;
   }
 
   closeQuickWithdraw() {

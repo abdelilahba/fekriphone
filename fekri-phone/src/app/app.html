@@ -290,6 +290,15 @@
       <div class="form-group">
         <label>علاش خديتيهم؟ (السبب) *</label>
         <input type="text" [(ngModel)]="withdrawReason" class="form-control" placeholder="مثال: قهوة، شارجور رجع، ماكلة...">
+        @if (quickWithdrawReasons.length > 0) {
+        <div class="quick-withdraw-chips">
+          @for (r of quickWithdrawReasons; track r) {
+          <button type="button" class="quick-withdraw-chip" [class.active]="withdrawReason.trim() === r" (click)="selectQuickWithdrawReason(r)">
+            {{ r }}
+          </button>
+          }
+        </div>
+        }
       </div>
       @if (withdrawError) {
       <div class="error-msg" style="margin-top: 10px; padding: 10px; background: rgba(239, 68, 68, 0.1); color: var(--danger); border-radius: 6px;">❌ {{ withdrawError }}</div>

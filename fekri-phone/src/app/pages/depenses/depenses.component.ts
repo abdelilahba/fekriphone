@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BehaviorSubject } from 'rxjs';
@@ -7,6 +7,7 @@ import { AuthService } from '../../core/services/auth.service';
 import Swal from 'sweetalert2';
 import { Depense } from '../../core/models/models';
 import { DateUtils } from '../../core/utils/date.utils';
+import { DepenseSuggestion, DepenseSuggestionUtils } from '../../core/utils/depense-suggestions.utils';
 
 @Component({
   selector: 'app-depenses',
@@ -30,8 +31,16 @@ export class DepensesComponent implements OnInit {
   totalPages = 1;
   paginatedDepenses$ = new BehaviorSubject<Depense[]>([]);
 
+  @ViewChild('montantInput') montantInput?: ElementRef<HTMLInputElement>;
+
   categoriesDepense = ['كراء', 'فواتير', 'نقل', 'مشتريات', 'صيانة', 'أخرى'];
   form = { id: '', description: '', montant: 0, categorie: '', date: '' };
+
+  frequentDescriptions: DepenseSuggestion[] = [];
+  allSuggestions: DepenseSuggestion[] = [];
+  filteredSuggestions: DepenseSuggestion[] = [];
+  showDescSuggestions = false;
+  lastSuggestedMontant: number | null = null;
 
   constructor(private supabase: SupabaseService, private auth: AuthService) {}
 
@@ -42,6 +51,7 @@ export class DepensesComponent implements OnInit {
       this.loading$.next(true);
       const depenses = await this.supabase.getDepenses();
       this.allDepenses = depenses;
+      this.buildDescriptionSuggestions();
       if (!this.selectedDate) {
         this.selectedDate = DateUtils.getWorkingDate();
       }
@@ -101,25 +111,78 @@ export class DepensesComponent implements OnInit {
     }
 
     this.editMode = false;
+    this.showDescSuggestions = false;
+    this.lastSuggestedMontant = null;
     this.form = { id: '', description: '', montant: 0, categorie: '', date: DateUtils.getWorkingDate() };
+    this.filterDescriptions();
     this.showModal = true;
   }
 
   openEdit(d: Depense) {
     this.editMode = true;
+    this.showDescSuggestions = false;
+    this.lastSuggestedMontant = null;
     this.form = { id: d.id, description: d.description, montant: d.montant, categorie: d.categorie || '', date: d.date };
+    this.filterDescriptions();
     this.showModal = true;
   }
 
-  closeModal() { this.showModal = false; }
+  closeModal() {
+    this.showDescSuggestions = false;
+    this.showModal = false;
+  }
+
+  buildDescriptionSuggestions() {
+    this.allSuggestions = DepenseSuggestionUtils.buildSuggestions(this.allDepenses);
+    this.frequentDescriptions = this.allSuggestions.slice(0, 8);
+  }
+
+  onDescriptionFocus() {
+    this.filterDescriptions();
+    this.showDescSuggestions = this.filteredSuggestions.length > 0;
+  }
+
+  onDescriptionInput() {
+    this.lastSuggestedMontant = null;
+    this.filterDescriptions();
+    this.showDescSuggestions = this.filteredSuggestions.length > 0;
+  }
+
+  onDescriptionBlur() {
+    this.showDescSuggestions = false;
+  }
+
+  filterDescriptions() {
+    this.filteredSuggestions = DepenseSuggestionUtils.filterSuggestions(this.allSuggestions, this.form.description, 8);
+  }
+
+  selectSuggestion(s: DepenseSuggestion) {
+    this.form.description = s.description;
+    if (s.categorie) {
+      this.form.categorie = s.categorie;
+    }
+    this.lastSuggestedMontant = s.lastMontant > 0 ? s.lastMontant : null;
+    this.showDescSuggestions = false;
+    setTimeout(() => {
+      this.montantInput?.nativeElement?.focus();
+    }, 30);
+  }
+
+  applyLastMontant() {
+    if (this.lastSuggestedMontant && this.lastSuggestedMontant > 0) {
+      this.form.montant = this.lastSuggestedMontant;
+    }
+  }
 
   async save() {
-    if (!this.form.description || !this.form.montant) {
+    const cleanDesc = (this.form.description || '').trim();
+    const amount = Number(this.form.montant);
+    if (!cleanDesc || !amount || amount <= 0) {
       this.showToast('خصك تدخل الوصف والمبلغ', 'error');
       return;
     }
     try {
-      const data = { description: this.form.description, montant: this.form.montant, categorie: this.form.categorie || null, date: this.form.date };
+      const data = { description: cleanDesc, montant: amount, categorie: this.form.categorie || null, date: this.form.date };
       if (this.editMode) {
         await this.supabase.updateDepense(this.form.id, data);
         this.showToast('تعدل بنجاح ✅', 'success');
