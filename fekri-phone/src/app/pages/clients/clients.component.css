@@ -315,3 +315,269 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Organized KPI & Toolbar Additions ── */
+.stat-card.clickable {
+  cursor: pointer;
+}
+
+.stat-card.active-stat {
+  border: 2px solid var(--primary);
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.14);
+}
+
+.toolbar-card {
+  padding: 16px;
+  margin-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.toolbar-top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.toolbar-card .search-container {
+  flex: 1 1 260px;
+  margin-bottom: 0;
+}
+
+.toolbar-card .search-input {
+  padding-left: 36px;
+}
+
+.clear-search {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.sort-select {
+  width: 190px;
+}
+
+.filter-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-pill {
+  border: 1px solid var(--border);
+  background: var(--bg-main);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.16s;
+}
+
+.filter-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.filter-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.filter-pill.phone-pill.active {
+  background: #ef4444;
+  border-color: #ef4444;
+}
+
+.filter-pill.debt-pill.active {
+  background: #f59e0b;
+  border-color: #f59e0b;
+}
+
+.filter-pill.clear-pill.active {
+  background: #10b981;
+  border-color: #10b981;
+}
+
+/* ── Phone Contact Bar inside Client Card ── */
+.last-activity {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.phone-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.phone-bar.missing {
+  background: rgba(239, 68, 68, 0.07);
+  border: 1px dashed rgba(239, 68, 68, 0.35);
+}
+
+.phone-info-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.phone-number {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.missing-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.phone-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.call-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #10b981;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.call-btn:hover {
+  filter: brightness(0.92);
+}
+
+.wa-btn,
+.edit-phone-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.add-phone-btn {
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: var(--bg-card);
+  color: var(--danger);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.add-phone-btn:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+.client-card.has-debt {
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+/* ── Modal Helpers ── */
+.modal-client-banner {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-main);
+  margin-bottom: 12px;
+}
+
+.modal-phone-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.modal-phone-text {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.modal-debt-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.modal-debt-summary .danger {
+  color: var(--danger);
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.parsed-items-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.parsed-chip {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.modal-reste-banner {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--danger-light);
+  color: var(--danger);
+  text-align: center;
+  font-size: 18px;
+  font-weight: 900;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 768px) {
+  .sort-select {
+    width: 100%;
+  }
+}
