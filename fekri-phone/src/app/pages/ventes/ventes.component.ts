@@ -239,6 +239,8 @@ export class VentesComponent implements OnInit, AfterViewChecked {
     this.montantRecu = null;
     this.montantPaye = null;
     this.nomClient = '';
+    this.telephoneClient = '';
+    this.filteredPosClients = [];
     this.descriptionCredit = '';
     this.saleDate = this.selectedDate || DateUtils.getWorkingDate();
     this.cdr.detectChanges();
@@ -268,6 +270,8 @@ export class VentesComponent implements OnInit, AfterViewChecked {
     this.montantPaye = null;
     this.montantRecu = null;
     this.nomClient = '';
+    this.telephoneClient = '';
+    this.filteredPosClients = [];
     this.descriptionCredit = '';
 
     this.showVenteModal = true;
@@ -596,7 +600,32 @@ export class VentesComponent implements OnInit, AfterViewChecked {
   montantRecu: number | null = null;
   montantPaye: number | null = null;
   nomClient: string = '';
+  telephoneClient: string = '';
+  filteredPosClients: Client[] = [];
   descriptionCredit: string = '';
+
+  onPosClientInput() {
+    const q = this.nomClient.trim().toLowerCase();
+    if (!q) {
+      this.filteredPosClients = [];
+      return;
+    }
+    this.filteredPosClients = this.clients
+      .filter(c => c.nom.toLowerCase().includes(q) || (c.telephone && c.telephone.includes(q)))
+      .slice(0, 5);
+    const exact = this.clients.find(c => c.nom.toLowerCase() === q);
+    if (exact?.telephone && !this.telephoneClient.trim()) {
+      this.telephoneClient = exact.telephone;
+    }
+  }
+
+  selectPosClient(c: Client) {
+    this.nomClient = c.nom;
+    if (c.telephone) {
+      this.telephoneClient = c.telephone;
+    }
+    this.filteredPosClients = [];
+  }
 
   get defaultCreditDescription(): string {
     if (this.cart.length === 0) return '';
@@ -656,18 +685,25 @@ export class VentesComponent implements OnInit, AfterViewChecked {
 
       if (reste > 0) {
         const finalDesc = this.descriptionCredit.trim() || this.defaultCreditDescription;
+        const cleanName = this.nomClient.trim();
+        const cleanPhone = this.telephoneClient.trim() || null;
 
-        let client = this.clients.find(c => c.nom.toLowerCase() === this.nomClient.trim().toLowerCase());
+        const client = this.clients.find(c => c.nom.toLowerCase() === cleanName.toLowerCase());
         let clientId = client ? client.id : null;
 
         if (!clientId) {
-           const newClient = await this.supabase.addClient({ nom: this.nomClient.trim() });
-           clientId = newClient.id;
+          const newClient = await this.supabase.addClient({ nom: cleanName, telephone: cleanPhone });
+          clientId = newClient.id;
+        } else if (cleanPhone && cleanPhone !== client?.telephone) {
+          try {
+            await this.supabase.updateClient(clientId, { telephone: cleanPhone });
+          } catch {}
         }
 
         await this.supabase.addCredit({
           client_id: clientId,
-          nom_client: this.nomClient.trim(),
+          nom_client: cleanName,
+          telephone_client: cleanPhone || client?.telephone || null,
           description: finalDesc,
           montant: reste,
           montant_paye: 0,
@@ -693,6 +729,8 @@ export class VentesComponent implements OnInit, AfterViewChecked {
         this.montantRecu = null;
         this.montantPaye = null;
         this.nomClient = '';
+        this.telephoneClient = '';
+        this.filteredPosClients = [];
         this.descriptionCredit = '';
         this.closeVenteModal();
         this.loadData();

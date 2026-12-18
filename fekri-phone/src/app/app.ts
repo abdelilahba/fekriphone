@@ -584,6 +584,61 @@ export class AppComponent implements OnInit, OnDestroy {
         });
         localStorage.setItem('update_msg_v6_depenses_quick_desc', 'true');
       }, 2000);
+      return;
+    }
+
+    // v7: Organized Credits + Direct Client Phone Calls
+    const seenV7 = localStorage.getItem('update_msg_v7_credits_phone_organized');
+    if (!seenV7) {
+      setTimeout(async () => {
+        if (Swal.isVisible()) return;
+        await Swal.fire({
+          title: '📝 تحديث جديد — تنظيم الديون والاتصال بالزبناء!',
+          html: `
+            <div style="text-align: right; line-height: 2.1; font-size: 14px; direction: rtl;">
+              <div style="background: linear-gradient(135deg, #0f172a, #1e293b); border-radius: 12px; padding: 14px; margin-bottom: 12px;">
+                <b style="font-size: 15px; color: #fff;">🆕 صفحة "الديون" ولات منظمة بزاف!</b><br>
+                <span style="color: #94a3b8; font-size: 13px;">دابا تلقى أي زبون وتصوني عليه فـ ثواني!</span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #10b981; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                📞 <b>رقم الهاتف واضح واتصال مباشر:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  فـ كل كارت ديال الزبون كيبان <b>رقم الهاتف</b> ديالو مع زر <b>"📞 اتصل"</b> (تصوني ديريكت)،
+                  وإلا ما عندوش رقم كيبان زر سريع <b>"➕ زيد النمرة"</b>.
+                  وحتى فـ المبيعات والإصلاحات تزادت خانة الرقم!
+                </span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #3b82f6; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                👤 <b>الديون مجموعة حسب الزبون:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  كل زبون كيبان فـ كارت وحدة فيها المجموع لي عليه كامل مع التفاصيل،
+                  وتقدر تخلص لو دفعة وحدة كتتفرق أوتوماتيكياً من الأقدم للأحدث!
+                </span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #f59e0b; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                🔍 <b>بحث فوري وترتيب ذكي:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  قلب دابا <b>بالسمية</b> ولا <b>رقم الهاتف</b> ولا <b>السلعة</b>، ورتّب بـ <b>الأكبر مبلغاً</b>
+                  ولا <b>الأقدم (المتأخرين +15 يوم)</b> ولا بيّن غير الزبناء لي <b>بلا نمرة</b>.
+                </span>
+              </div>
+
+              <div style="background: linear-gradient(135deg, #f0fdf4, #dcfce7); border-radius: 8px; padding: 10px; font-size: 13px; color: #15803d; font-weight: 600;">
+                ✅ وفـ الخلاص تزادو أزرار سريعة (خلص الكل، النص، 50، 100، 200)!
+              </div>
+            </div>
+          `,
+          icon: 'info',
+          confirmButtonText: 'تبارك الله عليكم! 👍',
+          confirmButtonColor: '#10b981',
+          showCloseButton: true,
+          width: 540
+        });
+        localStorage.setItem('update_msg_v7_credits_phone_organized', 'true');
+      }, 2000);
     }
   }
 

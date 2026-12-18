@@ -324,12 +324,20 @@
                     <strong>{{ formatMAD(resteAPayer) }}</strong>
                   </div>
                   <div class="credit-input-group">
-                    <input type="text" [(ngModel)]="nomClient" list="clients-list" placeholder="إسم الزبون للكريدي *" class="form-control" [class.error-input]="!nomClient" />
-                    <datalist id="clients-list">
-                      @for (c of clients; track c.id) {
-                        <option [value]="c.nom">{{ c.nom }}</option>
+                    <div class="pos-client-autocomplete">
+                      <input type="text" [(ngModel)]="nomClient" (input)="onPosClientInput()" placeholder="إسم الزبون للكريدي *" class="form-control" [class.error-input]="!nomClient" autocomplete="off" />
+                      @if (filteredPosClients.length > 0) {
+                      <div class="pos-client-suggestions">
+                        @for (c of filteredPosClients; track c.id) {
+                        <div class="pos-suggestion-item" (click)="selectPosClient(c)">
+                          <span>👤 {{ c.nom }}</span>
+                          @if (c.telephone) { <small dir="ltr">📞 {{ c.telephone }}</small> }
+                        </div>
+                        }
+                      </div>
                       }
-                    </datalist>
+                    </div>
+                    <input type="tel" [(ngModel)]="telephoneClient" placeholder="📞 رقم الهاتف للزبون (باش تصوني عليه)" class="form-control" />
                     <input type="text" [(ngModel)]="descriptionCredit" [placeholder]="defaultCreditDescription" title="شنو خديتي بالكريدي" class="form-control" />
                   </div>
                 }

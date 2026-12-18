@@ -34,6 +34,7 @@ export class ReparationsComponent implements OnInit {
   isCredit = false;
   montantPaye: number | null = null;
   nomClient = '';
+  telephoneClient = '';
   clients: Client[] = [];
   filteredClients: Client[] = [];
 
@@ -65,11 +66,16 @@ export class ReparationsComponent implements OnInit {
       return;
     }
     const q = this.nomClient.toLowerCase();
-    this.filteredClients = this.clients.filter(c => c.nom.toLowerCase().includes(q)).slice(0, 5);
+    this.filteredClients = this.clients.filter(c =>
+      c.nom.toLowerCase().includes(q) || (c.telephone && c.telephone.includes(q))
+    ).slice(0, 5);
   }
 
   selectClient(c: Client) {
     this.nomClient = c.nom;
+    if (c.telephone) {
+      this.telephoneClient = c.telephone;
+    }
     this.filteredClients = [];
   }
 
@@ -150,6 +156,7 @@ export class ReparationsComponent implements OnInit {
     this.isCredit = false;
     this.montantPaye = null;
     this.nomClient = '';
+    this.telephoneClient = '';
     this.filteredClients = [];
     this.showModal = true;
   }
@@ -160,6 +167,7 @@ export class ReparationsComponent implements OnInit {
     this.isCredit = false;
     this.montantPaye = null;
     this.nomClient = '';
+    this.telephoneClient = '';
     this.showModal = true;
   }
 
@@ -185,17 +193,24 @@ export class ReparationsComponent implements OnInit {
 
         // Create credit if partial/no payment
         if (this.isCredit && this.resteCredit > 0) {
-          let client = this.clients.find(c => c.nom.toLowerCase() === this.nomClient.trim().toLowerCase());
+          const cleanName = this.nomClient.trim();
+          const cleanPhone = this.telephoneClient.trim() || null;
+          const client = this.clients.find(c => c.nom.toLowerCase() === cleanName.toLowerCase());
           let clientId = client ? client.id : null;
 
           if (!clientId) {
-            const newClient = await this.supabase.addClient({ nom: this.nomClient.trim() });
+            const newClient = await this.supabase.addClient({ nom: cleanName, telephone: cleanPhone });
             clientId = newClient.id;
+          } else if (cleanPhone && cleanPhone !== client?.telephone) {
+            try {
+              await this.supabase.updateClient(clientId, { telephone: cleanPhone });
+            } catch {}
           }
 
           await this.supabase.addCredit({
             client_id: clientId,
-            nom_client: this.nomClient.trim(),
+            nom_client: cleanName,
+            telephone_client: cleanPhone || client?.telephone || null,
             description: 'إصلاح: ' + this.form.description,
             montant: this.resteCredit,
             montant_paye: 0,

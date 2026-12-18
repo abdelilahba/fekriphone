@@ -7,30 +7,113 @@
 
   <div class="page-header">
     <h1>📝 الديون</h1>
-    <div style="display: flex; gap: 10px; align-items: center;">
-      <select [(ngModel)]="selectedClientId" (ngModelChange)="applyFilter()" class="form-control" style="width: 200px;">
-        <option value="">-- كل الزبناء --</option>
-        @for (client of allClients; track client.id) {
-          <option [value]="client.id">{{ client.nom }}</option>
-        }
-      </select>
-      <input type="date" [(ngModel)]="selectedDate" (ngModelChange)="applyFilter()" class="form-control" style="width: 150px;">
+    <div class="header-actions">
+      <div class="view-switcher">
+        <button type="button" class="view-btn" [class.active]="viewMode === 'by_client'" (click)="setViewMode('by_client')">
+          👤 حسب الزبون
+        </button>
+        <button type="button" class="view-btn" [class.active]="viewMode === 'list'" (click)="setViewMode('list')">
+          📋 بالعملية
+        </button>
+      </div>
       <button class="btn btn-primary" (click)="openAdd()">➕ زيد دين</button>
     </div>
   </div>
 
-  <div class="stat-card total-card">
-    <div class="stat-icon" style="background: var(--warning-light); color: var(--warning);">📝</div>
-    <div class="stat-info">
-      <h3>{{ formatMAD((totalNonPaye$ | async) || 0) }}</h3>
-      <p>مجموع الديون اللي مازال ما تخلصوش</p>
+  <!-- Summary KPIs -->
+  @if (summaryStats$ | async; as stats) {
+  <div class="kpi-strip">
+    <div class="kpi-card total">
+      <div class="kpi-icon">💰</div>
+      <div class="kpi-body">
+        <strong>{{ formatMAD(stats.totalReste) }}</strong>
+        <span>مجموع الديون غير المؤداة</span>
+      </div>
     </div>
+    <div class="kpi-card clients">
+      <div class="kpi-icon">👥</div>
+      <div class="kpi-body">
+        <strong>{{ stats.clientsCount }}</strong>
+        <span>زبناء عليهم كريدي</span>
+      </div>
+    </div>
+    <button type="button" class="kpi-card overdue clickable" (click)="filterByOverdue()" title="رتّب بالأقدم الأول">
+      <div class="kpi-icon">⏰</div>
+      <div class="kpi-body">
+        <strong>{{ stats.overdueCount }}</strong>
+        <span>ديون فاتو 15 يوم</span>
+      </div>
+    </button>
+    <button type="button" class="kpi-card no-phone clickable" [class.active-kpi]="onlyNoPhone" (click)="filterByMissingPhone()" title="بيّن غير الزبناء لي بلا نمرة">
+      <div class="kpi-icon">📵</div>
+      <div class="kpi-body">
+        <strong>{{ stats.missingPhoneClientsCount }}</strong>
+        <span>زبناء بلا رقم هاتف</span>
+      </div>
+    </button>
   </div>
+  }
 
-  <div class="filter-tabs">
-    <button class="tab" [class.active]="filterPaye === 'non_paye'" (click)="filterPaye = 'non_paye'; applyFilter()">🔴 ما تخلصوش</button>
-    <button class="tab" [class.active]="filterPaye === 'paye'" (click)="filterPaye = 'paye'; applyFilter()">🟢 تخلصو</button>
-    <button class="tab" [class.active]="filterPaye === 'tous'" (click)="filterPaye = 'tous'; applyFilter()">الكل</button>
+  <!-- Fast Search & Filter Toolbar -->
+  <div class="toolbar-card card">
+    <div class="search-row">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text"
+               [(ngModel)]="searchQuery"
+               (ngModelChange)="applyFilter()"
+               class="form-control search-input"
+               placeholder="قلب بالسمية، رقم الهاتف (06...)، أو السلعة...">
+        @if (searchQuery) {
+        <button type="button" class="clear-search" (click)="searchQuery = ''; applyFilter()">✕</button>
+        }
+      </div>
+
+      <select [(ngModel)]="sortBy" (ngModelChange)="applyFilter()" class="form-control toolbar-select">
+        <option value="highest">⬇️ الأكبر مبلغاً</option>
+        <option value="oldest">⏰ الأقدم (المتأخرين)</option>
+        <option value="newest">🆕 الأحدث الأول</option>
+        <option value="name">🔤 حسب الإسم</option>
+      </select>
+
+      <select [(ngModel)]="selectedClientId" (ngModelChange)="applyFilter()" class="form-control toolbar-select">
+        <option value="">-- كل الزبناء --</option>
+        @for (client of allClients; track client.id) {
+          <option [value]="client.id">{{ client.nom }} {{ client.telephone ? '(' + client.telephone + ')' : '' }}</option>
+        }
+      </select>
+
+      <input type="date" [(ngModel)]="selectedDate" (ngModelChange)="applyFilter()" class="form-control toolbar-date">
+
+      @if (hasActiveFilters) {
+      <button type="button" class="btn btn-ghost btn-sm reset-btn" (click)="resetFilters()">🔄 مسح الفلتر</button>
+      }
+    </div>
+
+    <div class="filters-row">
+      <div class="filter-tabs">
+        <button class="tab" [class.active]="filterPaye === 'non_paye'" (click)="filterPaye = 'non_paye'; applyFilter()">🔴 ما تخلصوش</button>
+        <button class="tab" [class.active]="filterPaye === 'paye'" (click)="filterPaye = 'paye'; applyFilter()">🟢 تخلصو</button>
+        <button class="tab" [class.active]="filterPaye === 'tous'" (click)="filterPaye = 'tous'; applyFilter()">الكل</button>
+      </div>
+
+      <div class="type-pills">
+        <button type="button" class="type-pill" [class.active]="filterType === 'all'" (click)="filterType = 'all'; applyFilter()">الكل</button>
+        <button type="button" class="type-pill" [class.active]="filterType === 'vente'" (click)="filterType = 'vente'; applyFilter()">🛒 بيعة</button>
+        <button type="button" class="type-pill" [class.active]="filterType === 'reparation'" (click)="filterType = 'reparation'; applyFilter()">🔧 إصلاح</button>
+        <button type="button" class="type-pill" [class.active]="filterType === 'avance'" (click)="filterType = 'avance'; applyFilter()">💰 دفع</button>
+        <button type="button" class="type-pill" [class.active]="filterType === 'cash'" (click)="filterType = 'cash'; applyFilter()">💵 كاش</button>
+        <button type="button" class="type-pill" [class.active]="filterType === 'produit'" (click)="filterType = 'produit'; applyFilter()">📦 منتج</button>
+        <button type="button" class="type-pill phone-pill" [class.active]="onlyNoPhone" (click)="onlyNoPhone = !onlyNoPhone; applyFilter()">📵 بلا نمرة</button>
+      </div>
+    </div>
+
+    @if (hasActiveFilters) {
+    <div class="filtered-total-bar">
+      <span>النتائج المطابقة — الباقي غير المؤدى:</span>
+      <strong>{{ formatMAD((totalNonPaye$ | async) || 0) }}</strong>
+    </div>
+    }
   </div>
 
   @if (loading$ | async) {
@@ -39,96 +122,271 @@
       <div class="skeleton-row"></div>
     </div>
   } @else {
-    @if (filteredCredits$ | async; as allCredits) {
-      @if (allCredits.length > 0) {
-        <div class="credits-grid">
-          @for (c of paginatedCredits$ | async; track c.id) {
-            <div class="credit-card card" [class.paid]="c.est_paye">
-              <div class="credit-header">
-                <h3>👤 {{ c.nom_client }}</h3>
-                <div style="display: flex; gap: 6px; align-items: center;">
-                  @if (c.type_credit === 'cash') {
-                    <span class="badge badge-warning" title="دين فلوس كاش (ينقص الصندوق)">💵 كاش</span>
-                  } @else if (c.type_credit === 'vente') {
-                    <span class="badge badge-info" title="كريدي من بيعة">🛒 بيعة</span>
-                  }
-                  <span class="badge" [class]="c.est_paye ? 'badge-success' : 'badge-danger'">
-                    {{ c.est_paye ? 'تخلص ✅' : 'ما تخلصش ❌' }}
+    <!-- VIEW 1: GROUPED BY CLIENT -->
+    @if (viewMode === 'by_client') {
+      @if (clientGroups$ | async; as groups) {
+        @if (groups.length > 0) {
+          <div class="credits-grid">
+            @for (g of paginatedGroups$ | async; track g.key) {
+              <div class="credit-card card client-group-card" [class.paid]="g.allPaid">
+                <div class="credit-header">
+                  <div>
+                    <h3>👤 {{ g.nomClient }}</h3>
+                    <div class="group-meta">
+                      <span class="meta-count">{{ g.unpaidCount > 0 ? g.unpaidCount + ' دين غير مؤدى' : g.totalCount + ' دين مخلص' }}</span>
+                      @if (!g.allPaid && g.daysOld >= 15) {
+                        <span class="badge badge-danger">🚨 متأخر {{ g.daysOld }} يوم</span>
+                      } @else if (!g.allPaid && g.daysOld >= 7) {
+                        <span class="badge badge-warning">⏰ منذ {{ g.daysOld }} يوم</span>
+                      }
+                    </div>
+                  </div>
+                  <span class="badge" [class]="g.allPaid ? 'badge-success' : 'badge-danger'">
+                    {{ g.allPaid ? 'تخلص ✅' : formatMAD(g.totalReste) }}
                   </span>
                 </div>
-              </div>
 
-              <div class="credit-desc">
-                @let parsedDesc = parseDescription(c.description);
-                @if (parsedDesc.items.length > 0) {
-                  <span class="credit-desc-header">{{ parsedDesc.header }}</span>
-                  <div class="credit-products-badges">
-                    @for (item of parsedDesc.items; track item) {
-                      <div class="product-badge">
-                        <span class="icon">📦</span>
-                        <span>{{ item }}</span>
+                <!-- Prominent Phone Contact Bar -->
+                <div class="phone-bar" [class.missing]="!g.telephone">
+                  @if (g.telephone) {
+                    <div class="phone-info">
+                      <span class="phone-label">📱</span>
+                      <span class="phone-number" dir="ltr">{{ g.telephone }}</span>
+                    </div>
+                    <div class="phone-actions">
+                      <a class="call-btn" [href]="getTelHref(g.telephone)" title="اتصل بالزبون دابا">📞 اتصل</a>
+                      <button type="button" class="wa-btn" (click)="sendWhatsAppGroup(g)" title="صيفط تذكير فـ WhatsApp">💬</button>
+                      <button type="button" class="edit-phone-btn" (click)="openPhoneModalForGroup(g)" title="عدّل رقم الهاتف">✏️</button>
+                    </div>
+                  } @else {
+                    <div class="phone-info">
+                      <span class="missing-text">📵 ما عندوش رقم الهاتف</span>
+                    </div>
+                    <button type="button" class="add-phone-btn" (click)="openPhoneModalForGroup(g)">➕ زيد النمرة</button>
+                  }
+                </div>
+
+                <!-- Summary Amounts -->
+                <div class="credit-amounts">
+                  <div class="amount-row"><span>المجموع الكلي:</span><strong>{{ formatMAD(g.totalMontant) }}</strong></div>
+                  @if (g.totalPaye > 0) {
+                  <div class="amount-row"><span>اللي تخلص:</span><strong class="paid-amount">{{ formatMAD(g.totalPaye) }}</strong></div>
+                  }
+                  @if (!g.allPaid) {
+                  <div class="amount-row reste"><span>الباقي الإجمالي:</span><strong>{{ formatMAD(g.totalReste) }}</strong></div>
+                  }
+                </div>
+
+                <!-- Preview / Expandable Items -->
+                @if (g.credits.length > 1 && !isGroupExpanded(g)) {
+                  <div class="group-preview" (click)="toggleGroupExpand(g)">
+                    <span class="preview-text">{{ getGroupItemsPreview(g) }}</span>
+                    <span class="preview-toggle">تفاصيل ({{ g.credits.length }}) ▾</span>
+                  </div>
+                }
+
+                @if (isGroupExpanded(g)) {
+                  <div class="group-items-list">
+                    @if (g.credits.length > 1) {
+                      <div class="items-list-header">
+                        <span>📋 تفاصيل الديون ({{ g.credits.length }})</span>
+                        <button type="button" class="collapse-btn" (click)="toggleGroupExpand(g)">إخفاء ▴</button>
+                      </div>
+                    }
+                    @for (c of g.credits; track c.id) {
+                      @let origin = getOriginBadge(c);
+                      @let parsed = parseDescription(c.description);
+                      <div class="sub-credit-item" [class.sub-paid]="c.est_paye">
+                        <div class="sub-credit-top">
+                          <span class="badge" [class]="origin.cssClass">{{ origin.label }}</span>
+                          <span class="sub-date">📅 {{ c.date }}</span>
+                        </div>
+                        <div class="sub-credit-desc">
+                          @if (parsed.items.length > 0) {
+                            <div class="sub-desc-header">{{ parsed.header }}:</div>
+                            <div class="sub-desc-items">{{ parsed.items.join(' • ') }}</div>
+                          } @else {
+                            <span>{{ c.description }}</span>
+                          }
+                        </div>
+                        <div class="sub-credit-bottom">
+                          <div class="sub-amounts">
+                            <span [class.sub-reste]="!c.est_paye">
+                              {{ c.est_paye ? '✅ تخلص (' + formatMAD(c.montant) + ')' : 'الباقي: ' + formatMAD(getReste(c)) }}
+                            </span>
+                            @if (c.montant_paye > 0 && !c.est_paye) {
+                              <small>(خلص {{ formatMAD(c.montant_paye) }})</small>
+                            }
+                          </div>
+                          <div class="sub-actions">
+                            @if (c.montant_paye > 0) {
+                              <button type="button" class="btn btn-ghost btn-sm" (click)="openHistory(c)" title="تاريخ الدفعات">📜</button>
+                            }
+                            @if (!c.est_paye) {
+                              <button type="button" class="btn btn-success btn-sm" (click)="openPay(c)" title="خلّص هاد الدين">💰</button>
+                            }
+                            <button type="button" class="btn btn-ghost btn-sm" (click)="openEdit(c)" title="عدّل">✏️</button>
+                            <button type="button" class="btn btn-ghost btn-sm" (click)="delete(c)" title="مسح">🗑️</button>
+                          </div>
+                        </div>
                       </div>
                     }
                   </div>
-                } @else {
-                  <span>{{ c.description }}</span>
                 }
-              </div>
-              @if (c.telephone_client) { <span class="phone">📞 {{ c.telephone_client }}</span> }
 
-              <div class="credit-amounts">
-                <div class="amount-row"><span>المبلغ الكلي:</span><strong>{{ formatMAD(c.montant) }}</strong></div>
-                @if (c.montant_paye > 0) {
-                <div class="amount-row"><span>اللي دفع:</span><strong class="paid-amount">{{ formatMAD(c.montant_paye) }}</strong></div>
-                }
-                @if (!c.est_paye) {
-                <div class="amount-row reste"><span>الباقي:</span><strong>{{ formatMAD(getReste(c)) }}</strong></div>
-                }
-              </div>
-
-              <div class="credit-footer">
-                <span class="date">📅 {{ c.date }}</span>
-                <div class="actions">
-                  @if (c.montant_paye > 0) {
-                    <button class="btn btn-ghost btn-sm" (click)="openHistory(c)" title="تاريخ الدفعات">📜</button>
-                  }
-                  @if (c.telephone_client) {
-                    <button class="btn btn-ghost btn-sm" (click)="sendWhatsApp(c)" title="WhatsApp Reminder">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.67-1.611-.917-2.206-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-                    </button>
-                  }
-                  @if (!c.est_paye) { <button class="btn btn-success btn-sm" (click)="openPay(c)">💰 خلّص</button> }
-                  <button class="btn btn-ghost btn-sm" (click)="openEdit(c)">✏️</button>
-                  <button class="btn btn-ghost btn-sm" (click)="delete(c)">🗑️</button>
+                <!-- Card Footer -->
+                <div class="credit-footer">
+                  <span class="date">📅 آخر تحديث: {{ g.latestDate }}</span>
+                  <div class="actions">
+                    @if (!g.allPaid) {
+                      <button type="button" class="btn btn-success btn-sm" (click)="openGroupPay(g)">
+                        💰 خلّص{{ g.unpaidCount > 1 ? ' (' + g.unpaidCount + ')' : '' }}
+                      </button>
+                    }
+                    @if (g.credits.length > 1) {
+                      <button type="button" class="btn btn-ghost btn-sm" (click)="toggleGroupExpand(g)">
+                        {{ isGroupExpanded(g) ? '▴ أخفي' : '▾ التفاصيل' }}
+                      </button>
+                    }
+                  </div>
                 </div>
               </div>
-            </div>
-          }
-        </div>
-
-        <div class="pagination" style="margin-top: 16px;">
-          <button class="pagination-btn nav-btn" (click)="goToPage(currentPage + 1)" [disabled]="currentPage === totalPages">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6" /></svg>
-          </button>
-          <div class="page-numbers">
-            @for (p of getPages(); track p) {
-              <button class="pagination-btn" [class.active]="p === currentPage" (click)="goToPage(p)">{{ p }}</button>
             }
           </div>
-          <button class="pagination-btn nav-btn" (click)="goToPage(currentPage - 1)" [disabled]="currentPage === 1">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6" /></svg>
-          </button>
-        </div>
-      } @else {
-        <div class="card empty-state">
-          <div class="empty-icon">📝</div>
-          <h3>حتا دين ما مطابق للبحث</h3>
-        </div>
+
+          <div class="pagination" style="margin-top: 16px;">
+            <button class="pagination-btn nav-btn" (click)="goToPage(currentPage + 1)" [disabled]="currentPage === totalPages">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6" /></svg>
+            </button>
+            <div class="page-numbers">
+              @for (p of getPages(); track p) {
+                <button class="pagination-btn" [class.active]="p === currentPage" (click)="goToPage(p)">{{ p }}</button>
+              }
+            </div>
+            <button class="pagination-btn nav-btn" (click)="goToPage(currentPage - 1)" [disabled]="currentPage === 1">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+          </div>
+        } @else {
+          <div class="card empty-state">
+            <div class="empty-icon">📝</div>
+            <h3>حتا دين ما مطابق للبحث</h3>
+          </div>
+        }
+      }
+    } @else {
+      <!-- VIEW 2: INDIVIDUAL CREDITS LIST -->
+      @if (filteredCredits$ | async; as allCredits) {
+        @if (allCredits.length > 0) {
+          <div class="credits-grid">
+            @for (c of paginatedCredits$ | async; track c.id) {
+              @let origin = getOriginBadge(c);
+              @let phone = getCreditPhone(c);
+              @let daysOld = getDaysOld(c.date);
+              <div class="credit-card card" [class.paid]="c.est_paye">
+                <div class="credit-header">
+                  <div>
+                    <h3>👤 {{ c.nom_client }}</h3>
+                    @if (!c.est_paye && daysOld >= 15) {
+                      <span class="badge badge-danger" style="margin-top: 4px;">🚨 متأخر {{ daysOld }} يوم</span>
+                    } @else if (!c.est_paye && daysOld >= 7) {
+                      <span class="badge badge-warning" style="margin-top: 4px;">⏰ منذ {{ daysOld }} يوم</span>
+                    }
+                  </div>
+                  <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                    <span class="badge" [class]="origin.cssClass">{{ origin.label }}</span>
+                    <span class="badge" [class]="c.est_paye ? 'badge-success' : 'badge-danger'">
+                      {{ c.est_paye ? 'تخلص ✅' : 'ما تخلصش ❌' }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Prominent Phone Bar -->
+                <div class="phone-bar" [class.missing]="!phone">
+                  @if (phone) {
+                    <div class="phone-info">
+                      <span class="phone-label">📱</span>
+                      <span class="phone-number" dir="ltr">{{ phone }}</span>
+                    </div>
+                    <div class="phone-actions">
+                      <a class="call-btn" [href]="getTelHref(phone)" title="اتصل بالزبون دابا">📞 اتصل</a>
+                      <button type="button" class="wa-btn" (click)="sendWhatsApp(c)" title="WhatsApp">💬</button>
+                      <button type="button" class="edit-phone-btn" (click)="openPhoneModalForCredit(c)" title="عدّل الرقم">✏️</button>
+                    </div>
+                  } @else {
+                    <div class="phone-info">
+                      <span class="missing-text">📵 ما عندوش رقم الهاتف</span>
+                    </div>
+                    <button type="button" class="add-phone-btn" (click)="openPhoneModalForCredit(c)">➕ زيد النمرة</button>
+                  }
+                </div>
+
+                <div class="credit-desc">
+                  @let parsedDesc = parseDescription(c.description);
+                  @if (parsedDesc.items.length > 0) {
+                    <span class="credit-desc-header">{{ parsedDesc.header }}</span>
+                    <div class="credit-products-badges">
+                      @for (item of parsedDesc.items; track item) {
+                        <div class="product-badge">
+                          <span class="icon">📦</span>
+                          <span>{{ item }}</span>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <span>{{ c.description }}</span>
+                  }
+                </div>
+
+                <div class="credit-amounts">
+                  <div class="amount-row"><span>المبلغ الكلي:</span><strong>{{ formatMAD(c.montant) }}</strong></div>
+                  @if (c.montant_paye > 0) {
+                  <div class="amount-row"><span>اللي دفع:</span><strong class="paid-amount">{{ formatMAD(c.montant_paye) }}</strong></div>
+                  }
+                  @if (!c.est_paye) {
+                  <div class="amount-row reste"><span>الباقي:</span><strong>{{ formatMAD(getReste(c)) }}</strong></div>
+                  }
+                </div>
+
+                <div class="credit-footer">
+                  <span class="date">📅 {{ c.date }}</span>
+                  <div class="actions">
+                    @if (c.montant_paye > 0) {
+                      <button class="btn btn-ghost btn-sm" (click)="openHistory(c)" title="تاريخ الدفعات">📜</button>
+                    }
+                    @if (!c.est_paye) { <button class="btn btn-success btn-sm" (click)="openPay(c)">💰 خلّص</button> }
+                    <button class="btn btn-ghost btn-sm" (click)="openEdit(c)">✏️</button>
+                    <button class="btn btn-ghost btn-sm" (click)="delete(c)">🗑️</button>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <div class="pagination" style="margin-top: 16px;">
+            <button class="pagination-btn nav-btn" (click)="goToPage(currentPage + 1)" [disabled]="currentPage === totalPages">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6" /></svg>
+            </button>
+            <div class="page-numbers">
+              @for (p of getPages(); track p) {
+                <button class="pagination-btn" [class.active]="p === currentPage" (click)="goToPage(p)">{{ p }}</button>
+              }
+            </div>
+            <button class="pagination-btn nav-btn" (click)="goToPage(currentPage - 1)" [disabled]="currentPage === 1">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+          </div>
+        } @else {
+          <div class="card empty-state">
+            <div class="empty-icon">📝</div>
+            <h3>حتا دين ما مطابق للبحث</h3>
+          </div>
+        }
       }
     }
   }
 
-  <!-- Modals -->
+  <!-- Modal Add/Edit Credit -->
   @if (showModal) {
     <div class="modal-overlay" (click)="closeModal()">
       <div class="modal-content" (click)="$event.stopPropagation()">
@@ -138,18 +396,38 @@
         </div>
         <div class="modal-body">
           <div class="form-row">
-            <div class="form-group">
-              <label>إسم الزبون *</label>
-              <input type="text" [(ngModel)]="form.nom_client" list="credit-clients-list" class="form-control" placeholder="إسم موجود أو كتب جديد" [class.error-input]="!form.nom_client" title="سيتم تسجيل الزبون تلقائيا إذا لم يكن موجودا">
-              <datalist id="credit-clients-list">
-                @for (client of allClients; track client.id) {
-                  <option [value]="client.nom">{{ client.nom }}</option>
+            <div class="form-group client-autocomplete-wrap">
+              <label>👤 إسم الزبون *</label>
+              <input type="text"
+                     [(ngModel)]="form.nom_client"
+                     (input)="filterModalClients()"
+                     class="form-control"
+                     placeholder="إسم موجود أو كتب جديد"
+                     [class.error-input]="!form.nom_client"
+                     autocomplete="off">
+              @if (modalClientSuggestions.length > 0) {
+              <div class="client-suggestions">
+                @for (c of modalClientSuggestions; track c.id) {
+                  <div class="suggestion-item" (click)="selectModalClient(c)">
+                    <span>👤 {{ c.nom }}</span>
+                    @if (c.telephone) { <span class="suggestion-phone" dir="ltr">📞 {{ c.telephone }}</span> }
+                  </div>
                 }
-              </datalist>
+              </div>
+              }
             </div>
-            <div class="form-group"><label>رقم الهاتف (إختياري)</label>
-              <input type="tel" [(ngModel)]="form.telephone_client" class="form-control" placeholder="06XXXXXXXX"></div>
+            <div class="form-group">
+              <label>📞 رقم الهاتف (للاتصال والواتساب)</label>
+              <input type="tel" [(ngModel)]="form.telephone_client" class="form-control" placeholder="06XXXXXXXX">
+            </div>
           </div>
+
+          @if (!editMode && existingUnpaidForFormClient > 0) {
+          <div class="existing-debt-alert">
+            ⚠️ هاد الزبون ديجا عليه <strong>{{ formatMAD(existingUnpaidForFormClient) }}</strong> ديال الكريدي غير مؤدى.
+          </div>
+          }
+
           <div class="form-group"><label>الوصف (شنو خدا بالكريدي) *</label>
             <input type="text" [(ngModel)]="form.description" class="form-control" placeholder="مثلا: iPhone 15"></div>
           <div class="form-group"><label>نوع الدين</label>
@@ -172,14 +450,44 @@
     </div>
   }
 
+  <!-- Modal Pay (Single or Group FIFO) -->
   @if (showPayModal) {
     <div class="modal-overlay" (click)="closePayModal()">
       <div class="modal-content" (click)="$event.stopPropagation()">
-        <div class="modal-header"><h2>💰 خلّص جزء من الدين</h2><button class="close-btn" (click)="closePayModal()">✕</button></div>
+        <div class="modal-header">
+          <h2>{{ payForm.isGroupPay ? '💰 خلّص مجموع الديون (' + payForm.targetCredits.length + ')' : '💰 خلّص جزء من الدين' }}</h2>
+          <button class="close-btn" (click)="closePayModal()">✕</button>
+        </div>
         <div class="modal-body">
+          <div class="pay-client-banner">
+            <span>👤 <strong>{{ payForm.clientName }}</strong></span>
+            @if (payForm.telephone) {
+              <a class="call-btn" [href]="getTelHref(payForm.telephone)" dir="ltr">📞 {{ payForm.telephone }}</a>
+            }
+          </div>
+
           <div class="reste-info">الباقي: <strong>{{ formatMAD(payForm.reste) }}</strong></div>
-          <div class="form-group"><label>المبلغ اللي غايخلص دابا (د.م) *</label>
-            <input type="number" [(ngModel)]="payForm.montant_a_payer" class="form-control" [max]="payForm.reste" min="1"></div>
+
+          @if (payForm.isGroupPay) {
+          <div class="fifo-note">
+            ℹ️ هاد المبلغ غيتفرق أوتوماتيكياً على الديون من الأقدم للأحدث.
+          </div>
+          }
+
+          <div class="form-group">
+            <label>المبلغ اللي غايخلص دابا (د.م) *</label>
+            <input type="number" [(ngModel)]="payForm.montant_a_payer" class="form-control" [max]="payForm.reste" min="1">
+            <div class="quick-pay-chips">
+              <button type="button" class="pay-chip" (click)="setPayQuickAmount(payForm.reste)">✅ خلص الكل</button>
+              @if (payForm.reste > 1) {
+                <button type="button" class="pay-chip" (click)="setPayQuickAmount(getHalfReste(payForm.reste))">½ النص</button>
+              }
+              @if (payForm.reste >= 50) { <button type="button" class="pay-chip" (click)="setPayQuickAmount(50)">50</button> }
+              @if (payForm.reste >= 100) { <button type="button" class="pay-chip" (click)="setPayQuickAmount(100)">100</button> }
+              @if (payForm.reste >= 200) { <button type="button" class="pay-chip" (click)="setPayQuickAmount(200)">200</button> }
+              @if (payForm.reste >= 500) { <button type="button" class="pay-chip" (click)="setPayQuickAmount(500)">500</button> }
+            </div>
+          </div>
           <div class="form-group"><label>تاريخ الدفعة</label>
             <input type="date" [(ngModel)]="payForm.date" class="form-control"></div>
         </div>
@@ -191,6 +499,32 @@
     </div>
   }
 
+  <!-- Quick Add/Edit Phone Modal -->
+  @if (showPhoneModal) {
+    <div class="modal-overlay" (click)="closePhoneModal()">
+      <div class="modal-content" style="max-width: 420px;" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h2>📞 رقم هاتف الزبون</h2>
+          <button class="close-btn" (click)="closePhoneModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="pay-client-banner" style="margin-bottom: 12px;">
+            <span>👤 <strong>{{ phoneForm.nomClient }}</strong></span>
+          </div>
+          <div class="form-group">
+            <label>رقم الهاتف (باش تصوني عليه ولا تصيفط واتساب) *</label>
+            <input type="tel" [(ngModel)]="phoneForm.telephone" class="form-control" placeholder="06XXXXXXXX" dir="ltr">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" (click)="savePhone()">💾 حفظ الرقم</button>
+          <button class="btn btn-ghost" (click)="closePhoneModal()">إلغاء</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- History Modal -->
   @if (showHistoryModal) {
     <div class="modal-overlay" (click)="closeHistoryModal()">
       <div class="modal-content" (click)="$event.stopPropagation()">
