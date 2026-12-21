@@ -94,6 +94,26 @@ export class DashboardComponent implements OnInit, AfterViewInit {
   }[] = [];
   totalCapitalBloque = 0;
 
+  // ── Capital (رأس المال) ──
+  readonly CAPITAL_CASH_KEY = 'fekri_capital_cash_reserve';
+  capitalStats = {
+    regularProductsCost: 0,
+    piecesCost: 0,
+    stockCostTotal: 0,
+    stockSaleTotal: 0,
+    stockExpectedProfit: 0,
+    stockUnitsTotal: 0,
+    creditsEnCours: 0,
+    cashReserve: 0,
+    totalCapital: 0,
+    totalWithExpectedProfit: 0,
+    missingBuyPriceCount: 0,
+    missingSalePriceCount: 0,
+    topCategories: [] as { nom: string; cost: number; pct: number; units: number }[]
+  };
+  editingCashReserve = false;
+  cashReserveInput: number | null = 0;
+
   // ── Feedbacks / Ratings ──
   feedbacks: {
     id: string;
@@ -112,6 +132,7 @@ export class DashboardComponent implements OnInit, AfterViewInit {
   constructor(private supabase: SupabaseService, private auth: AuthService) { }
 
   ngOnInit() { 
+    this.capitalStats.cashReserve = this.loadSavedCashReserve();
     this.auth.userRole$.subscribe(role => {
       this.userRole = role;
     });
@@ -127,6 +148,7 @@ export class DashboardComponent implements OnInit, AfterViewInit {
   allDepenses: any[] = [];
   allRevenus: any[] = [];
   allProduits: any[] = [];
+  allCategories: any[] = [];
   allPertes: any[] = [];
   allCredits: any[] = [];
   allAvances: any[] = [];
@@ -134,20 +156,22 @@ export class DashboardComponent implements OnInit, AfterViewInit {
   async loadStats() {
     try {
       this.loading$.next(true);
-      const [ventes, depenses, revenus, produits, pertes, credits, avances] = await Promise.all([
+      const [ventes, depenses, revenus, produits, pertes, credits, avances, categories] = await Promise.all([
         this.supabase.getVentes(),
         this.supabase.getDepenses(),
         this.supabase.getRevenus(),
         this.supabase.getProduits(),
         this.supabase.getPertes(),
         this.supabase.getCredits(),
-        this.supabase.getAvances()
+        this.supabase.getAvances(),
+        this.supabase.getCategories()
       ]);
 
       this.allVentes = ventes || [];
       this.allDepenses = depenses || [];
       this.allRevenus = revenus || [];
       this.allProduits = produits || [];
+      this.allCategories = categories || [];
       this.allPertes = pertes || [];
       this.allCredits = credits || [];
       this.allAvances = avances || [];
@@ -155,6 +179,7 @@ export class DashboardComponent implements OnInit, AfterViewInit {
       this.updateStatsForPeriod();
 
       // Top products (overall or per period? keeping overall logic as they depend on full ventes)
+      this.computeCapitalStats();
       this.buildStockPredictions(this.allProduits, this.allVentes);
       this.buildDayOfWeekAnalytics(this.allVentes);
       this.buildStagnantProducts(this.allProduits, this.allVentes);
@@ -698,6 +723,127 @@ export class DashboardComponent implements OnInit, AfterViewInit {
 
     // Reorder to show Monday-Sunday for Moroccan context
     this.dayOfWeekStats = [stats[1], stats[2], stats[3], stats[4], stats[5], stats[6], stats[0]];
+  }
+
+  private loadSavedCashReserve(): number {
+    try {
+      const raw = localStorage.getItem(this.CAPITAL_CASH_KEY);
+      const val = raw ? Number(raw) : 0;
+      return isFinite(val) && val >= 0 ? val : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  startEditCashReserve() {
+    this.cashReserveInput = this.capitalStats.cashReserve;
+    this.editingCashReserve = true;
+  }
+
+  cancelEditCashReserve() {
+    this.editingCashReserve = false;
+  }
+
+  saveCashReserve() {
+    const val = Math.max(0, Number(this.cashReserveInput) || 0);
+    this.capitalStats.cashReserve = val;
+    try {
+      localStorage.setItem(this.CAPITAL_CASH_KEY, String(val));
+    } catch {}
+    this.editingCashReserve = false;
+    this.computeCapitalStats();
+  }
+
+  private computeCapitalStats() {
+    const pieceCatIds = new Set<string>(
+      this.allCategories
+        .filter((c: any) => {
+          const nom = (c.nom || '').toLowerCase();
+          return c.icone === '🔧' || nom.includes('قطع') || nom.includes('piece') || nom.includes('pièce');
+        })
+        .map((c: any) => c.id)
+    );
+    const catNameById = new Map<string, string>(
+      this.allCategories.map((c: any) => [c.id, c.nom || 'أخرى'])
+    );
+
+    let regularProductsCost = 0;
+    let piecesCost = 0;
+    let stockSaleTotal = 0;
+    let stockUnitsTotal = 0;
+    let missingBuyPriceCount = 0;
+    let missingSalePriceCount = 0;
+
+    const categoryTotals = new Map<string, { nom: string; cost: number; units: number }>();
+
+    for (const p of this.allProduits) {
+      const qty = Number(p.quantite || 0);
+      if (qty <= 0) continue;
+
+      const buy = Number(p.prix_achat || 0);
+      const sell = Number(p.prix_vente || 0);
+      const itemCost = buy > 0 ? qty * buy : 0;
+      const itemSale = sell > 0 ? qty * sell : 0;
+
+      if (buy <= 0) missingBuyPriceCount++;
+      if (sell <= 0) missingSalePriceCount++;
+
+      stockUnitsTotal += qty;
+      stockSaleTotal += itemSale;
+
+      if (pieceCatIds.has(p.categorie_id)) {
+        piecesCost += itemCost;
+      } else {
+        regularProductsCost += itemCost;
+      }
+
+      if (itemCost > 0) {
+        const catName = catNameById.get(p.categorie_id) || p.categories?.nom || 'بدون فئة';
+        const existing = categoryTotals.get(catName);
+        if (existing) {
+          existing.cost += itemCost;
+          existing.units += qty;
+        } else {
+          categoryTotals.set(catName, { nom: catName, cost: itemCost, units: qty });
+        }
+      }
+    }
+
+    const stockCostTotal = regularProductsCost + piecesCost;
+    const stockExpectedProfit = Math.max(0, stockSaleTotal - stockCostTotal);
+    const creditsEnCours = this.allCredits
+      .filter((c: any) => !c.est_paye)
+      .reduce((sum: number, c: any) => sum + Math.max(0, Number(c.montant || 0) - Number(c.montant_paye || 0)), 0);
+
+    const cashReserve = this.loadSavedCashReserve();
+    const totalCapital = stockCostTotal + creditsEnCours + cashReserve;
+    const totalWithExpectedProfit = stockSaleTotal + creditsEnCours + cashReserve;
+
+    const topCategories = Array.from(categoryTotals.values())
+      .sort((a, b) => b.cost - a.cost)
+      .slice(0, 5)
+      .map(cat => ({
+        nom: cat.nom,
+        cost: cat.cost,
+        units: cat.units,
+        pct: stockCostTotal > 0 ? Math.round((cat.cost / stockCostTotal) * 100) : 0
+      }));
+
+    this.capitalStats = {
+      regularProductsCost,
+      piecesCost,
+      stockCostTotal,
+      stockSaleTotal,
+      stockExpectedProfit,
+      stockUnitsTotal,
+      creditsEnCours,
+      cashReserve,
+      totalCapital,
+      totalWithExpectedProfit,
+      missingBuyPriceCount,
+      missingSalePriceCount,
+      topCategories
+    };
   }
 
   // ========== Stagnant Products ==========

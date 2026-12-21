@@ -56,6 +56,17 @@ export class ProduitsComponent implements OnInit {
   isQuickInventoryMode = false;
   readonly resolveImg = resolveCategoryImage;
 
+  stockCapital = {
+    totalCost: 0,
+    totalSale: 0,
+    expectedProfit: 0,
+    totalUnits: 0,
+    missingBuyPriceCount: 0,
+    filteredCost: 0,
+    filteredUnits: 0,
+    isFiltered: false
+  };
+
   toggleQuickInventory() {
     this.isQuickInventoryMode = !this.isQuickInventoryMode;
     if (this.isQuickInventoryMode) {
@@ -72,6 +83,7 @@ export class ProduitsComponent implements OnInit {
       // Just update it silently and fast, no logs required by user request for stock sync
       await this.supabase.updateProduit(p.id, { quantite: newQty });
       p.quantite = newQty;
+      this.recomputeStockCapital();
     } catch (e) {
       this.showToast('وقع مشكل في تعديل المخزون', 'error');
     }
@@ -127,8 +139,55 @@ export class ProduitsComponent implements OnInit {
     result = this.sortProduits(result);
 
     this.filteredProduits$.next(result);
+    this.recomputeStockCapital(result);
     this.currentPage = 1;
     this.paginate(result);
+  }
+
+  private recomputeStockCapital(filteredList?: Produit[]) {
+    const filtered = filteredList || this.filteredProduits$.value || [];
+    let totalCost = 0;
+    let totalSale = 0;
+    let totalUnits = 0;
+    let missingBuyPriceCount = 0;
+
+    for (const p of this.produits) {
+      const qty = Math.max(0, Number(p.quantite || 0));
+      if (qty <= 0) continue;
+      const buy = Number(p.prix_achat || 0);
+      const sell = Number(p.prix_vente || 0);
+      totalUnits += qty;
+      if (buy > 0) totalCost += qty * buy;
+      else missingBuyPriceCount++;
+      if (sell > 0) totalSale += qty * sell;
+    }
+
+    let filteredCost = 0;
+    let filteredUnits = 0;
+    for (const p of filtered) {
+      const qty = Math.max(0, Number(p.quantite || 0));
+      if (qty <= 0) continue;
+      filteredUnits += qty;
+      const buy = Number(p.prix_achat || 0);
+      if (buy > 0) filteredCost += qty * buy;
+    }
+
+    this.stockCapital = {
+      totalCost,
+      totalSale,
+      expectedProfit: Math.max(0, totalSale - totalCost),
+      totalUnits,
+      missingBuyPriceCount,
+      filteredCost,
+      filteredUnits,
+      isFiltered: filtered.length !== this.produits.length
+    };
+  }
+
+  filterMissingBuyPrices() {
+    this.stockFilter = 'all';
+    this.priceMissingFilter = 'missing';
+    this.applyFilter();
   }
 
   setStockFilter(f: 'all' | 'low' | 'out') {

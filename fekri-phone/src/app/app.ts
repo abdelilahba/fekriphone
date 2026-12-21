@@ -639,6 +639,60 @@ export class AppComponent implements OnInit, OnDestroy {
         });
         localStorage.setItem('update_msg_v7_credits_phone_organized', 'true');
       }, 2000);
+      return;
+    }
+
+    // v8: Store Capital Overview (Dashboard + Produits) & Clients Phone Sync
+    const seenV8 = localStorage.getItem('update_msg_v8_capital_and_clients');
+    if (!seenV8) {
+      setTimeout(async () => {
+        if (Swal.isVisible()) return;
+        await Swal.fire({
+          title: '🏦 تحديث جديد — حساب رأس المال ديال المحل وتنظيم الزبائن!',
+          html: `
+            <div style="text-align: right; line-height: 2.1; font-size: 14px; direction: rtl;">
+              <div style="background: linear-gradient(135deg, #312e81, #5b21b6); border-radius: 12px; padding: 14px; margin-bottom: 12px;">
+                <b style="font-size: 15px; color: #fff;">🆕 دابا تقدر تعرف شحال عندك ديال رأس المال فـ أي لحظة!</b><br>
+                <span style="color: #ddd6fe; font-size: 13px;">حساب مباشر ومقاد بلا ما تبقى تحسب بالورقة والستيلو!</span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #7c3aed; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                🏦 <b>رأس المال فـ لوحة التحكم (حساب المعلم):</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  كيبين لك المجموع أوتوماتيكياً: <b>المنتجات (بثمن الشراء) + قطع الغيار + الديون لي عند الزبناء + السيولة/الكاش</b>
+                  (تقدر تدخل الكاش أو البنكة اختيارياً)، مع تفصيل فين محطوط رأس المال حسب الفئة.
+                </span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #10b981; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                📦 <b>رأس مال المخزون فـ صفحة المنتجات:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  شريط مباشر فـ الفوق كيحسب <b>قيمة الستوك بثمن الشراء</b>، <b>قيمة البيع المحتملة</b>،
+                  و<b>الربح المتوقع</b> — ومعاها تنبيه إلا كانو شي منتجات باقي ما فيهمش ثمن الشراء!
+                </span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #3b82f6; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                👥 <b>تنظيم صفحة الزبائن:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  ولات مرتبة بنفس الطريقة: زر <b>📞 اتصل</b> و<b>💬 واتساب</b>، فلتر الزبناء لي عليهم كريدي ولا لي بلا نمرة،
+                  وترتيب بالأكبر ديناً مع إمكانية تسديد الدين مباشرة من سجل الزبون.
+                </span>
+              </div>
+
+              <div style="background: linear-gradient(135deg, #f0fdf4, #dcfce7); border-radius: 8px; padding: 10px; font-size: 13px; color: #15803d; font-weight: 600;">
+                ✅ نصيحة: تأكد غير المنتجات المتوفرة فيها "ثمن الشراء" باش يخرج لك رأس المال مضبوط 100%!
+              </div>
+            </div>
+          `,
+          icon: 'info',
+          confirmButtonText: 'واخا، فهمت! 👍',
+          confirmButtonColor: '#7c3aed',
+          showCloseButton: true,
+          width: 550
+        });
+        localStorage.setItem('update_msg_v8_capital_and_clients', 'true');
+      }, 2000);
     }
   }
 

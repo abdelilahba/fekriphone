@@ -444,3 +444,97 @@
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
   transform: scale(1.05);
 }
+
+/* ── Live Stock Capital Strip ── */
+.stock-capital-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.cap-kpi {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+}
+
+.cap-kpi.main {
+  border-color: rgba(124, 58, 237, 0.35);
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.08), rgba(59, 130, 246, 0.04));
+}
+
+.cap-kpi-icon {
+  font-size: 22px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--bg-main);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cap-kpi-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cap-kpi-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.cap-kpi-body strong {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--text-primary);
+}
+
+.cap-kpi.main .cap-kpi-body strong {
+  color: var(--primary);
+}
+
+.cap-kpi.profit .cap-kpi-body strong {
+  color: #16a34a;
+}
+
+.missing-buy-banner {
+  width: 100%;
+  text-align: right;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #b45309;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 14px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+:host-context(.dark-theme) .missing-buy-banner {
+  color: #fbbf24;
+}
+
+@media (max-width: 992px) {
+  .stock-capital-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .stock-capital-strip {
+    grid-template-columns: 1fr;
+  }
+}

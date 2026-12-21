@@ -109,6 +109,118 @@
         </div>
       </div>
 
+      <!-- 🏦 Capital (رأس المال) Overview Panel -->
+      @if (userRole === 'admin') {
+        <div class="card capital-panel">
+          <div class="capital-header">
+            <div class="capital-title-block">
+              <div class="capital-label-row">
+                <h2>🏦 رأس المال ديال المحل</h2>
+                <span class="capital-live-badge">مباشر الآن</span>
+              </div>
+              <p class="capital-formula">السلعة (بثمن الشراء) + الديون لي عند الزبناء + السيولة/الكاش</p>
+            </div>
+            <div class="capital-grand-total">
+              <span class="grand-label">إجمالي رأس المال</span>
+              <strong class="grand-amount">{{ formatMAD(capitalStats.totalCapital) }}</strong>
+              <small class="grand-sub">إذا تباعت كاع السلعة: {{ formatMAD(capitalStats.totalWithExpectedProfit) }}</small>
+            </div>
+          </div>
+
+          <div class="capital-breakdown-grid">
+            <a class="cap-item" routerLink="/produits">
+              <span class="cap-icon">📦</span>
+              <div class="cap-info">
+                <span class="cap-label">المنتجات (ثمن الشراء)</span>
+                <strong>{{ formatMAD(capitalStats.regularProductsCost) }}</strong>
+              </div>
+            </a>
+
+            <a class="cap-item" routerLink="/pieces">
+              <span class="cap-icon">⚙️</span>
+              <div class="cap-info">
+                <span class="cap-label">قطع الغيار (ثمن الشراء)</span>
+                <strong>{{ formatMAD(capitalStats.piecesCost) }}</strong>
+              </div>
+            </a>
+
+            <a class="cap-item" routerLink="/credits">
+              <span class="cap-icon">📝</span>
+              <div class="cap-info">
+                <span class="cap-label">الديون لي عند الزبناء</span>
+                <strong>{{ formatMAD(capitalStats.creditsEnCours) }}</strong>
+              </div>
+            </a>
+
+            <div class="cap-item cap-cash-item">
+              <span class="cap-icon">💵</span>
+              <div class="cap-info">
+                <span class="cap-label">السيولة / الكاش (اختياري)</span>
+                @if (!editingCashReserve) {
+                  <div class="cap-cash-row">
+                    <strong>{{ formatMAD(capitalStats.cashReserve) }}</strong>
+                    <button type="button" class="cap-edit-btn" (click)="startEditCashReserve()">
+                      {{ capitalStats.cashReserve > 0 ? '✏️ عدّل' : '➕ دخل' }}
+                    </button>
+                  </div>
+                  <small class="cap-hint">الصندوق + البنكة (محفوظ هنا)</small>
+                } @else {
+                  <div class="cap-cash-edit">
+                    <input type="number" [(ngModel)]="cashReserveInput" class="form-control cap-input" min="0" placeholder="0" (keyup.enter)="saveCashReserve()">
+                    <button type="button" class="cap-save-btn" (click)="saveCashReserve()">✓</button>
+                    <button type="button" class="cap-cancel-btn" (click)="cancelEditCashReserve()">✕</button>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="capital-metrics-bar">
+            <div class="cap-metric">
+              <span>مجموع السلعة (ثمن الشراء):</span>
+              <strong>{{ formatMAD(capitalStats.stockCostTotal) }}</strong>
+            </div>
+            <div class="cap-metric">
+              <span>قيمة السلعة (ثمن البيع):</span>
+              <strong>{{ formatMAD(capitalStats.stockSaleTotal) }}</strong>
+            </div>
+            <div class="cap-metric profit">
+              <span>الربح المتوقع من الستوك:</span>
+              <strong>+{{ formatMAD(capitalStats.stockExpectedProfit) }}</strong>
+            </div>
+            <div class="cap-metric">
+              <span>عدد الحبات فالمخزون:</span>
+              <strong>{{ capitalStats.stockUnitsTotal }} حبة</strong>
+            </div>
+          </div>
+
+          @if (capitalStats.missingBuyPriceCount > 0) {
+            <a class="capital-warning" routerLink="/produits">
+              ⚠️ كاينين <strong>{{ capitalStats.missingBuyPriceCount }}</strong> منتج فالمخزون بلا <b>ثمن الشراء</b> — دخلهم باش يكون حساب رأس المال مضبوط 100% ←
+            </a>
+          }
+
+          @if (capitalStats.topCategories.length > 0) {
+            <div class="capital-categories">
+              <h3>📊 فين محطوط رأس المال ديالك (حسب الفئة)</h3>
+              <div class="cap-cat-list">
+                @for (cat of capitalStats.topCategories; track cat.nom) {
+                  <div class="cap-cat-row">
+                    <div class="cap-cat-top">
+                      <span class="cap-cat-name">{{ cat.nom }} <small>({{ cat.units }} حبة)</small></span>
+                      <span class="cap-cat-val">{{ formatMAD(cat.cost) }} <strong>({{ cat.pct }}%)</strong></span>
+                    </div>
+                    <div class="cap-cat-track">
+                      <div class="cap-cat-fill" [style.width]="cat.pct + '%'"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+
       <!-- Charts Row -->
       <div class="charts-row">
         <!-- Line Chart: Profit Trend -->

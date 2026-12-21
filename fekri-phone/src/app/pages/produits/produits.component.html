@@ -29,6 +29,48 @@
     </div>
   </div>
 
+  <!-- Live Stock Capital Summary Strip -->
+  @if (!(loading$ | async)) {
+    <div class="stock-capital-strip">
+      <div class="cap-kpi main">
+        <span class="cap-kpi-icon">🏦</span>
+        <div class="cap-kpi-body">
+          <span class="cap-kpi-label">رأس مال المخزون (بثمن الشراء)</span>
+          <strong>{{ formatMAD(stockCapital.totalCost) }}</strong>
+        </div>
+      </div>
+      <div class="cap-kpi sale">
+        <span class="cap-kpi-icon">🏷️</span>
+        <div class="cap-kpi-body">
+          <span class="cap-kpi-label">قيمة البيع المحتملة</span>
+          <strong>{{ formatMAD(stockCapital.totalSale) }}</strong>
+        </div>
+      </div>
+      <div class="cap-kpi profit">
+        <span class="cap-kpi-icon">📈</span>
+        <div class="cap-kpi-body">
+          <span class="cap-kpi-label">الربح المتوقع من الستوك</span>
+          <strong>+{{ formatMAD(stockCapital.expectedProfit) }}</strong>
+        </div>
+      </div>
+      <div class="cap-kpi units">
+        <span class="cap-kpi-icon">📦</span>
+        <div class="cap-kpi-body">
+          <span class="cap-kpi-label">{{ stockCapital.isFiltered ? 'رأس مال هاد الفلتر' : 'عدد الحبات فالمخزون' }}</span>
+          <strong>
+            {{ stockCapital.isFiltered ? formatMAD(stockCapital.filteredCost) : stockCapital.totalUnits + ' حبة' }}
+          </strong>
+        </div>
+      </div>
+    </div>
+
+    @if (stockCapital.missingBuyPriceCount > 0) {
+      <button type="button" class="missing-buy-banner" (click)="filterMissingBuyPrices()">
+        ⚠️ كاينين <strong>{{ stockCapital.missingBuyPriceCount }}</strong> منتجات متوفرة بلا ثمن الشراء — كليكي هنا باش تعمّرهم ويخرج رأس المال مضبوط 🔍
+      </button>
+    }
+  }
+
   <!-- Filters -->
   <div class="filters card" id="tour-prod-list">
     <div class="filter-row main-filters">
