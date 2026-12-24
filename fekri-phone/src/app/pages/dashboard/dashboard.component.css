@@ -867,29 +867,6 @@ a.cap-item:hover {
   color: var(--text-primary);
 }
 
-.cap-cash-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.cap-edit-btn {
-  border: 1px solid var(--border);
-  background: var(--bg-main);
-  color: var(--primary);
-  border-radius: 999px;
-  padding: 3px 9px;
-  font-size: 11px;
-  font-weight: 800;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.cap-edit-btn:hover {
-  border-color: var(--primary);
-}
-
 .cap-hint {
   display: block;
   font-size: 10px;
@@ -897,62 +874,13 @@ a.cap-item:hover {
   margin-top: 2px;
 }
 
-.cap-cash-edit {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 4px;
+.cap-profit-item {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.05);
 }
 
-.cap-input {
-  padding: 4px 8px;
-  font-size: 13px;
-  height: 30px;
-  min-width: 0;
-}
-
-.cap-save-btn,
-.cap-cancel-btn {
-  border: none;
-  border-radius: 6px;
-  height: 30px;
-  width: 28px;
-  font-weight: 800;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.cap-save-btn { background: #10b981; color: #fff; }
-.cap-cancel-btn { background: var(--bg-main); color: var(--text-secondary); border: 1px solid var(--border); }
-
-.capital-metrics-bar {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  padding: 12px 14px;
-  background: var(--bg-card);
-  border-radius: 10px;
-  border: 1px solid var(--border-light);
-  margin-bottom: 14px;
-}
-
-.cap-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.cap-metric strong {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--text-primary);
-}
-
-.cap-metric.profit strong {
-  color: #16a34a;
+.cap-profit-val {
+  color: #16a34a !important;
 }
 
 .capital-warning {
@@ -1017,8 +945,7 @@ a.cap-item:hover {
 }
 
 @media (max-width: 1100px) {
-  .capital-breakdown-grid,
-  .capital-metrics-bar {
+  .capital-breakdown-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1031,8 +958,7 @@ a.cap-item:hover {
     width: 100%;
     text-align: center;
   }
-  .capital-breakdown-grid,
-  .capital-metrics-bar {
+  .capital-breakdown-grid {
     grid-template-columns: 1fr;
   }
 }

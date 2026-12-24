@@ -94,25 +94,23 @@ export class DashboardComponent implements OnInit, AfterViewInit {
   }[] = [];
   totalCapitalBloque = 0;
 
-  // ── Capital (رأس المال) ──
-  readonly CAPITAL_CASH_KEY = 'fekri_capital_cash_reserve';
+  // ── Capital (رأس مال السلعة المتوفرة فقط) ──
   capitalStats = {
     regularProductsCost: 0,
+    regularProductsCount: 0,
+    regularUnitsCount: 0,
     piecesCost: 0,
+    piecesCount: 0,
+    piecesUnitsCount: 0,
     stockCostTotal: 0,
     stockSaleTotal: 0,
     stockExpectedProfit: 0,
     stockUnitsTotal: 0,
-    creditsEnCours: 0,
-    cashReserve: 0,
-    totalCapital: 0,
-    totalWithExpectedProfit: 0,
+    inStockProductsCount: 0,
     missingBuyPriceCount: 0,
     missingSalePriceCount: 0,
     topCategories: [] as { nom: string; cost: number; pct: number; units: number }[]
   };
-  editingCashReserve = false;
-  cashReserveInput: number | null = 0;
 
   // ── Feedbacks / Ratings ──
   feedbacks: {
@@ -131,8 +129,7 @@ export class DashboardComponent implements OnInit, AfterViewInit {
 
   constructor(private supabase: SupabaseService, private auth: AuthService) { }
 
-  ngOnInit() { 
-    this.capitalStats.cashReserve = this.loadSavedCashReserve();
+  ngOnInit() {
     this.auth.userRole$.subscribe(role => {
       this.userRole = role;
     });
@@ -725,35 +722,6 @@ export class DashboardComponent implements OnInit, AfterViewInit {
     this.dayOfWeekStats = [stats[1], stats[2], stats[3], stats[4], stats[5], stats[6], stats[0]];
   }
 
-  private loadSavedCashReserve(): number {
-    try {
-      const raw = localStorage.getItem(this.CAPITAL_CASH_KEY);
-      const val = raw ? Number(raw) : 0;
-      return isFinite(val) && val >= 0 ? val : 0;
-    } catch {
-      return 0;
-    }
-  }
-
-  startEditCashReserve() {
-    this.cashReserveInput = this.capitalStats.cashReserve;
-    this.editingCashReserve = true;
-  }
-
-  cancelEditCashReserve() {
-    this.editingCashReserve = false;
-  }
-
-  saveCashReserve() {
-    const val = Math.max(0, Number(this.cashReserveInput) || 0);
-    this.capitalStats.cashReserve = val;
-    try {
-      localStorage.setItem(this.CAPITAL_CASH_KEY, String(val));
-    } catch {}
-    this.editingCashReserve = false;
-    this.computeCapitalStats();
-  }
-
   private computeCapitalStats() {
     const pieceCatIds = new Set<string>(
       this.allCategories
@@ -768,14 +736,20 @@ export class DashboardComponent implements OnInit, AfterViewInit {
     );
 
     let regularProductsCost = 0;
+    let regularProductsCount = 0;
+    let regularUnitsCount = 0;
     let piecesCost = 0;
+    let piecesCount = 0;
+    let piecesUnitsCount = 0;
     let stockSaleTotal = 0;
     let stockUnitsTotal = 0;
+    let inStockProductsCount = 0;
     let missingBuyPriceCount = 0;
     let missingSalePriceCount = 0;
 
     const categoryTotals = new Map<string, { nom: string; cost: number; units: number }>();
 
+    // Only count items currently available in stock (quantite > 0)
     for (const p of this.allProduits) {
       const qty = Number(p.quantite || 0);
       if (qty <= 0) continue;
@@ -788,13 +762,18 @@ export class DashboardComponent implements OnInit, AfterViewInit {
       if (buy <= 0) missingBuyPriceCount++;
       if (sell <= 0) missingSalePriceCount++;
 
+      inStockProductsCount++;
       stockUnitsTotal += qty;
       stockSaleTotal += itemSale;
 
       if (pieceCatIds.has(p.categorie_id)) {
         piecesCost += itemCost;
+        piecesCount++;
+        piecesUnitsCount += qty;
       } else {
         regularProductsCost += itemCost;
+        regularProductsCount++;
+        regularUnitsCount += qty;
       }
 
       if (itemCost > 0) {
@@ -811,13 +790,6 @@ export class DashboardComponent implements OnInit, AfterViewInit {
 
     const stockCostTotal = regularProductsCost + piecesCost;
     const stockExpectedProfit = Math.max(0, stockSaleTotal - stockCostTotal);
-    const creditsEnCours = this.allCredits
-      .filter((c: any) => !c.est_paye)
-      .reduce((sum: number, c: any) => sum + Math.max(0, Number(c.montant || 0) - Number(c.montant_paye || 0)), 0);
-
-    const cashReserve = this.loadSavedCashReserve();
-    const totalCapital = stockCostTotal + creditsEnCours + cashReserve;
-    const totalWithExpectedProfit = stockSaleTotal + creditsEnCours + cashReserve;
 
     const topCategories = Array.from(categoryTotals.values())
       .sort((a, b) => b.cost - a.cost)
@@ -831,15 +803,16 @@ export class DashboardComponent implements OnInit, AfterViewInit {
 
     this.capitalStats = {
       regularProductsCost,
+      regularProductsCount,
+      regularUnitsCount,
       piecesCost,
+      piecesCount,
+      piecesUnitsCount,
       stockCostTotal,
       stockSaleTotal,
       stockExpectedProfit,
       stockUnitsTotal,
-      creditsEnCours,
-      cashReserve,
-      totalCapital,
-      totalWithExpectedProfit,
+      inStockProductsCount,
       missingBuyPriceCount,
       missingSalePriceCount,
       topCategories
