@@ -693,6 +693,60 @@ export class AppComponent implements OnInit, OnDestroy {
         });
         localStorage.setItem('update_msg_v8_capital_and_clients', 'true');
       }, 2000);
+      return;
+    }
+
+    // v9: Show all unclosed days + safer cloture submission
+    const seenV9 = localStorage.getItem('update_msg_v9_all_unclosed_cloture');
+    if (!seenV9) {
+      setTimeout(async () => {
+        if (Swal.isVisible()) return;
+        await Swal.fire({
+          title: '🔒 تحديث جديد — كاع الأيام لي ما تسداش الصندوق!',
+          html: `
+            <div style="text-align: right; line-height: 2.1; font-size: 14px; direction: rtl;">
+              <div style="background: linear-gradient(135deg, #991b1b, #dc2626); border-radius: 12px; padding: 14px; margin-bottom: 12px;">
+                <b style="font-size: 15px; color: #fff;">🆕 دابا ما يضيع ليك حتى نهار فسدان الصندوق!</b><br>
+                <span style="color: #fee2e2; font-size: 13px;">صفحة "سدان الصندوق" ولات كتجبد كاع الأيام لي ما تسداوش بلا حدود!</span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #ef4444; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                🔓 <b>جميع الأيام لي ما تسداش الصندوق:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  بدل ما كانت كتبان غير 7 أيام لي فاتت، دابا السيسطيم كيقلب فالتاريخ كامل وكيبين ليك
+                  <b>كاع الأيام لي كانت فيها خدمة</b> (بيعات، كريدي، إصلاحات، مصاريف، دفعات أو خلاص الدين) ومازال ما تسداتش.
+                </span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #3b82f6; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                📅 <b>تاريخ الصندوق واضح ديما:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  ولات كتبان ليك <b>تاريخ اليوم ديال الصندوق</b> فوق الصفحة وفالتأكيد باش تعرف بالضبط إينا نهار كتسد،
+                  وتقدر تسد الأيام القديمة واحد مور واحد بسهولة.
+                </span>
+              </div>
+
+              <div style="background: #fff; color: #1e293b; border-right: 4px solid #10b981; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                🛡️ <b>حفظ مضمون وسجل أكبر:</b><br>
+                <span style="color: #475569; font-size: 13px;">
+                  تمنع الضغط جوج مرات وقت الحفظ، وكيبان تنبيه واضح يلا وقع مشكل فالشبكة،
+                  والسجل (📜) ولا كيبين حتى لـ <b>200 يوم</b>!
+                </span>
+              </div>
+
+              <div style="background: linear-gradient(135deg, #f0fdf4, #dcfce7); border-radius: 8px; padding: 10px; font-size: 13px; color: #15803d; font-weight: 600;">
+                ✅ سير لصفحة "سدان الصندوق" باش تشوف يلا بقاو شي أيام قدام مازال ما تسداوش!
+              </div>
+            </div>
+          `,
+          icon: 'info',
+          confirmButtonText: 'واخا، فهمت! 👍',
+          confirmButtonColor: '#ef4444',
+          showCloseButton: true,
+          width: 550
+        });
+        localStorage.setItem('update_msg_v9_all_unclosed_cloture', 'true');
+      }, 2000);
     }
   }
 
