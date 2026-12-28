@@ -6,7 +6,12 @@
   }
 
   <div class="page-header">
-    <h1>🔒 إقفال الصندوق</h1>
+    <div>
+      <h1>🔒 إقفال الصندوق</h1>
+      @if (activeDate) {
+      <p class="active-date-badge">📅 تاريخ الصندوق: <span dir="ltr">{{ activeDate }}</span></p>
+      }
+    </div>
     <button class="btn btn-ghost" (click)="toggleHistorique()">
       {{ showHistorique ? '⬅️ رجوع' : '📜 السجل' }}
     </button>
@@ -218,38 +223,45 @@
       </div>
     </div>
 
-    <button class="btn btn-primary btn-lg" (click)="submitCloture()">
-      🔒 سدان الصندوق
+    <button class="btn btn-primary btn-lg" [disabled]="isSubmitting" (click)="submitCloture()">
+      {{ isSubmitting ? '⏳ جاري الحفظ...' : '🔒 سدان الصندوق' }}
     </button>
     }
   </div>
   }
 
   <!-- ===== UNCLOSED DAYS CARD ===== -->
-  @if (unclosedDays.length > 0 && !catchUpDate) {
-  <div class="unclosed-card">
-    <div class="unclosed-header">
-      <div class="unclosed-title">
-        <span class="unclosed-icon">🔓</span>
-        <h3>أيام ما تسداش الصندوق <span class="unclosed-count">{{ unclosedDays.length }}</span></h3>
-      </div>
-      <p class="unclosed-subtitle">هاد الأيام كانت فيها نشاط (بيعات ولا إصلاحات) ولكن ما تسد الصندوق.</p>
-    </div>
-    <div class="unclosed-list">
-      @for (day of unclosedDays; track day.date) {
-      <div class="unclosed-day-row">
-        <div class="unclosed-day-info">
-          <span class="unclosed-day-dot"></span>
-          <span class="unclosed-day-label">📅 {{ day.label }}</span>
-          <span class="unclosed-day-caisse">💵 {{ formatMAD(day.caisse) }}</span>
+  @if (!catchUpDate) {
+    @if (unclosedLoading$ | async) {
+    <div class="unclosed-loading">⏳ جاري البحث على جميع الأيام لي ما تسداش الصندوق...</div>
+    } @else if (unclosedDays$ | async; as unclosedDays) {
+      @if (unclosedDays.length > 0) {
+      <div class="unclosed-card">
+        <div class="unclosed-header">
+          <div class="unclosed-title">
+            <span class="unclosed-icon">🔓</span>
+            <h3>أيام ما تسداش الصندوق <span class="unclosed-count">{{ unclosedDays.length }}</span></h3>
+          </div>
+          <p class="unclosed-subtitle">جميع الأيام لي كانت فيها نشاط (بيعات، إصلاحات، مصاريف، دفعات أو خلاص كريدي) ومازال ما تسداش الصندوق ديالها.</p>
         </div>
-        <button class="btn btn-sm btn-catchup" (click)="goToCatchUp(day.date)">
-          🔒 سد الصندوق
-        </button>
+        <div class="unclosed-list">
+          @for (day of unclosedDays; track day.date) {
+          <div class="unclosed-day-row">
+            <div class="unclosed-day-info">
+              <span class="unclosed-day-dot"></span>
+              <span class="unclosed-day-label">📅 {{ day.label }}</span>
+              <span class="unclosed-day-date" dir="ltr">{{ day.date }}</span>
+              <span class="unclosed-day-caisse">💵 {{ formatMAD(day.caisse) }}</span>
+            </div>
+            <button class="btn btn-sm btn-catchup" (click)="goToCatchUp(day.date)">
+              🔒 سد الصندوق
+            </button>
+          </div>
+          }
+        </div>
       </div>
       }
-    </div>
-  </div>
+    }
   }
 
   } @else {

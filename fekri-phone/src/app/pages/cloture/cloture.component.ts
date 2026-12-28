@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -7,6 +7,12 @@ import { SupabaseService } from '../../core/services/supabase.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DateUtils } from '../../core/utils/date.utils';
 import Swal from 'sweetalert2';
+
+export interface UnclosedDay {
+  date: string;
+  label: string;
+  caisse: number;
+}
 
 @Component({
   selector: 'app-cloture',
@@ -17,6 +23,8 @@ import Swal from 'sweetalert2';
 })
 export class ClotureComponent implements OnInit {
   loading$ = new BehaviorSubject<boolean>(true);
+  unclosedLoading$ = new BehaviorSubject<boolean>(true);
+  unclosedDays$ = new BehaviorSubject<UnclosedDay[]>([]);
   toastMessage$ = new BehaviorSubject<{ message: string; type: string } | null>(null);
 
   // Stats
@@ -36,18 +44,17 @@ export class ClotureComponent implements OnInit {
   ecart = 0;
   showResult = false;
   showCaissePopup = false;
+  isSubmitting = false;
 
   // History
   historique: any[] = [];
   showHistorique = false;
 
-  // Unclosed days
-  unclosedDays: { date: string; label: string; caisse: number }[] = [];
-
   // State
   alreadyClosed = false;
   todayCloture: any = null;
   isInPreviousDayMode = false;
+  activeDate = '';
 
   // Catch-up mode: closing a specific past missed day
   catchUpDate: string | null = null;
@@ -57,7 +64,8 @@ export class ClotureComponent implements OnInit {
     private supabase: SupabaseService,
     private auth: AuthService,
     private route: ActivatedRoute,
-    private router: Router
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
@@ -68,30 +76,44 @@ export class ClotureComponent implements OnInit {
         this.catchUpDateLabel = new Date(this.catchUpDate + 'T12:00:00').toLocaleDateString('ar-MA', {
           weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
         });
+      } else {
+        this.catchUpDate = null;
+        this.catchUpDateLabel = '';
       }
+      this.resetForm();
       this.loadData();
     });
+  }
+
+  private resetForm() {
+    this.montantReel = null;
+    this.note = '';
+    this.ecart = 0;
+    this.showResult = false;
+    this.alreadyClosed = false;
+    this.todayCloture = null;
   }
 
   async loadData() {
     try {
       this.loading$.next(true);
       const today = this.catchUpDate ?? DateUtils.getWorkingDate();
+      this.activeDate = today;
 
       // Single Promise.all — no separate getDailyQuickStats() call
       // to avoid doubling the number of round-trips to Supabase.
       const [ventes, revenus, depenses, avances, paiements, creditsCash, existing, hist] = await Promise.all([
-        this.supabase['supabase'].from('ventes').select('montant_total, montant_paye').eq('date', today),
-        this.supabase['supabase'].from('revenus_reparation').select('montant').eq('date', today),
-        this.supabase['supabase'].from('depenses').select('montant').eq('date', today),
-        this.supabase['supabase'].from('avances').select('montant').eq('date', today),
-        this.supabase['supabase'].from('credit_paiements').select('montant').eq('date', today),
-        this.supabase['supabase'].from('credits').select('montant').eq('date', today).eq('type_credit', 'cash'),
-        this.supabase['supabase'].from('clotures_caisse').select('*').eq('date', today).limit(1),
-        this.supabase['supabase'].from('clotures_caisse')
+        this.supabase.client.from('ventes').select('montant_total, montant_paye').eq('date', today),
+        this.supabase.client.from('revenus_reparation').select('montant').eq('date', today),
+        this.supabase.client.from('depenses').select('montant').eq('date', today),
+        this.supabase.client.from('avances').select('montant').eq('date', today),
+        this.supabase.client.from('credit_paiements').select('montant').eq('date', today),
+        this.supabase.client.from('credits').select('montant').eq('date', today).eq('type_credit', 'cash'),
+        this.supabase.client.from('clotures_caisse').select('*').eq('date', today).limit(1),
+        this.supabase.client.from('clotures_caisse')
           .select('*, profiles!user_id(name)')
           .order('date', { ascending: false })
-          .limit(30)
+          .limit(200)
       ]);
 
       let ventesTotalCash = 0;
@@ -132,14 +154,19 @@ export class ClotureComponent implements OnInit {
 
       this.historique = hist.data || [];
 
-      // Load unclosed days (last 7 days only to avoid 504 timeouts)
-      await this.loadUnclosedDays();
-
     } catch (error) {
       console.error('Cloture loadData error:', error);
       this.showToast('خطأ فالتحميل', 'error');
     } finally {
       this.loading$.next(false);
+      this.cdr.detectChanges();
+    }
+
+    // Load all unclosed days asynchronously so the page renders immediately
+    if (!this.catchUpDate) {
+      this.loadUnclosedDays();
+    } else {
+      this.unclosedLoading$.next(false);
     }
   }
 
@@ -151,18 +178,31 @@ export class ClotureComponent implements OnInit {
   }
 
   async submitCloture() {
+    if (this.isSubmitting) return;
     if (this.montantReel === null) {
       this.showToast('خصك تدخل المبلغ اللي لقيتي فالصندوق', 'error');
       return;
     }
 
-    const ecartAbs = Math.abs(this.ecart);
+    const uid = this.auth.currentUser?.id;
+    if (!uid) {
+      await Swal.fire({
+        title: 'انتهت الجلسة',
+        text: 'خصك تعاود تدخل للحساب ديالك قبل ما تسد الصندوق.',
+        icon: 'error',
+        confirmButtonText: 'حسناً'
+      });
+      return;
+    }
+
     const ecartType = this.ecart < 0 ? 'نقص ❌' : this.ecart > 0 ? 'زيادة ✅' : 'مقاد 100% ✅';
+    const targetDate = this.catchUpDate ?? DateUtils.getWorkingDate();
 
     const result = await Swal.fire({
       title: 'تأكيد إقفال الصندوق',
       html: `
         <div style="text-align: right; font-size: 15px; line-height: 2;">
+          <p>📅 <b>التاريخ:</b> ${targetDate}</p>
           <p>💰 <b>الحساب النظري:</b> ${this.formatMAD(this.montantTheorique)}</p>
           <p>🏦 <b>الفلوس الحقيقية:</b> ${this.formatMAD(this.montantReel)}</p>
           <p>${this.ecart === 0 ? '✅' : '⚠️'} <b>الفرق:</b> ${this.formatMAD(this.ecart)} (${ecartType})</p>
@@ -179,16 +219,15 @@ export class ClotureComponent implements OnInit {
 
     if (!result.isConfirmed) return;
 
-    try {
-      const uid = this.auth.currentUser?.id;
-      // Use catch-up date if in catch-up mode, otherwise use normal working date
-      const today = this.catchUpDate ?? DateUtils.getWorkingDate();
+    this.isSubmitting = true;
+    this.cdr.detectChanges();
 
+    try {
       // Insert cloture
-      const { error } = await this.supabase['supabase']
+      const { error } = await this.supabase.client
         .from('clotures_caisse')
         .insert({
-          date: today,
+          date: targetDate,
           montant_theorique: this.montantTheorique,
           montant_reel: this.montantReel,
           ecart: this.ecart,
@@ -199,6 +238,7 @@ export class ClotureComponent implements OnInit {
 
       // Log activity & send Telegram notification
       await this.supabase.logActivity('CLOTURE_CAISSE', {
+        date: targetDate,
         montant_theorique: this.montantTheorique,
         montant_reel: this.montantReel,
         ecart: this.ecart,
@@ -206,7 +246,7 @@ export class ClotureComponent implements OnInit {
       }, uid);
 
       // Send the daily recap report to Telegram (before switching to next day)
-      await this.supabase.sendDailyRecapTelegram(today, {
+      await this.supabase.sendDailyRecapTelegram(targetDate, {
         montant_theorique: this.montantTheorique,
         montant_reel: this.montantReel!,
         ecart: this.ecart,
@@ -224,30 +264,42 @@ export class ClotureComponent implements OnInit {
       this.showToast('تم إقفال الصندوق بنجاح ✅', 'success');
 
       if (this.catchUpDate) {
-        // After closing a past day, show a success message with option to continue
-        setTimeout(async () => {
-          await Swal.fire({
-            title: '✅ تسد بنجاح!',
-            html: `
-              <div style="text-align:right; direction:rtl; line-height:2; font-size:15px;">
-                <p>تسد صندوق <b>${this.catchUpDateLabel}</b> بنجاح! 🎉</p>
-                <p style="color:#6b7280; font-size:13px;">دابا تقدر تكمل فاليوم الجديد بلا مشكل.</p>
-              </div>
-            `,
-            icon: 'success',
-            confirmButtonText: '🏠 رجوع للرئيسية',
-            confirmButtonColor: '#10b981',
-            allowOutsideClick: false
-          });
-          // Navigate to home after closing past day
-          window.location.href = '/';
-        }, 800);
+        const navResult = await Swal.fire({
+          title: '✅ تسد بنجاح!',
+          html: `
+            <div style="text-align:right; direction:rtl; line-height:2; font-size:15px;">
+              <p>تسد صندوق <b>${this.catchUpDateLabel}</b> بنجاح! 🎉</p>
+              <p style="color:#6b7280; font-size:13px;">تقدر ترجع لصندوق اليوم باش تسد أي نهار آخر مزال ما تسداش.</p>
+            </div>
+          `,
+          icon: 'success',
+          showCancelButton: true,
+          confirmButtonText: '🔒 رجوع لإقفال الصندوق',
+          cancelButtonText: '🏠 الرئيسية',
+          confirmButtonColor: '#10b981',
+          cancelButtonColor: '#6b7280',
+          allowOutsideClick: false
+        });
+        if (navResult.isConfirmed) {
+          this.router.navigate(['/cloture']);
+        } else {
+          this.router.navigate(['/']);
+        }
       } else {
         // Normal flow: reload to refresh all dates
-        setTimeout(() => window.location.reload(), 1500);
+        setTimeout(() => window.location.reload(), 1000);
       }
-    } catch (error) {
-      this.showToast('وقع مشكل فالحفظ', 'error');
+    } catch (error: any) {
+      console.error('submitCloture error:', error);
+      await Swal.fire({
+        title: 'وقع مشكل فالحفظ ❌',
+        text: error?.message || 'تعذر تسجيل إقفال الصندوق. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.',
+        icon: 'error',
+        confirmButtonText: 'حسناً'
+      });
+    } finally {
+      this.isSubmitting = false;
+      this.cdr.detectChanges();
     }
   }
 
@@ -294,60 +346,108 @@ export class ClotureComponent implements OnInit {
     setTimeout(() => window.location.reload(), 1000);
   }
 
-  /** Load the last 7 days and find which ones have no cloture.
-   *  Limited to 7 days (not 30) to avoid 504 Gateway Timeout on Supabase. */
-  private async loadUnclosedDays() {
-    try {
-      const dates: string[] = [];
-      for (let i = 1; i <= 7; i++) {
-        const d = new Date();
-        const tzDate = new Date(d.toLocaleString('en-US', { timeZone: 'Africa/Casablanca' }));
-        tzDate.setDate(tzDate.getDate() - i);
-        const pad = (n: number) => n.toString().padStart(2, '0');
-        dates.push(`${tzDate.getFullYear()}-${pad(tzDate.getMonth() + 1)}-${pad(tzDate.getDate())}`);
+  private unclosedLoadSeq = 0;
+
+  private normalizeDate(raw: string | null | undefined): string {
+    if (!raw) return '';
+    const d = raw.trim().slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+  }
+
+  /** Fetch all rows before a given date using range pagination (bypasses the 1000-row PostgREST cap). */
+  private async fetchAllRows(
+    table: string,
+    columns: string,
+    beforeDate: string,
+    extraFilter?: (query: any) => any
+  ): Promise<any[]> {
+    const pageSize = 1000;
+    const allRows: any[] = [];
+    let from = 0;
+
+    while (true) {
+      let query = this.supabase.client
+        .from(table)
+        .select(columns)
+        .lt('date', beforeDate)
+        .order('date', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, from + pageSize - 1);
+
+      if (extraFilter) {
+        query = extraFilter(query);
       }
 
-      // Get all clotures for those dates
-      const { data: closedData } = await this.supabase['supabase']
-        .from('clotures_caisse')
-        .select('date')
-        .in('date', dates);
+      const { data, error } = await query;
+      if (error) throw error;
+      if (!data || data.length === 0) break;
 
-      const closedSet = new Set((closedData || []).map((r: any) => r.date));
+      allRows.push(...data);
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
 
-      // Fetch all transactions for these dates in one round-trip per table
-      const [ventesData, repData, depData, avancesData, creditsCashData, paiementsData] = await Promise.all([
-        this.supabase['supabase'].from('ventes').select('date, montant_paye').in('date', dates),
-        this.supabase['supabase'].from('revenus_reparation').select('date, montant').in('date', dates),
-        this.supabase['supabase'].from('depenses').select('date, montant').in('date', dates),
-        this.supabase['supabase'].from('avances').select('date, montant').in('date', dates),
-        this.supabase['supabase'].from('credits').select('date, montant').in('date', dates).eq('type_credit', 'cash'),
-        this.supabase['supabase'].from('credit_paiements').select('date, montant').in('date', dates)
+    return allRows;
+  }
+
+  /** Load ALL past days that had activity but have no cloture record. */
+  private async loadUnclosedDays() {
+    const seq = ++this.unclosedLoadSeq;
+    this.unclosedLoading$.next(true);
+    this.cdr.detectChanges();
+
+    try {
+      const todayStr = DateUtils.getTodayStr();
+
+      const [closedRows, ventesRows, repRows, depRows, avancesRows, creditsCashRows, paiementsRows] = await Promise.all([
+        this.fetchAllRows('clotures_caisse', 'id, date', todayStr),
+        this.fetchAllRows('ventes', 'id, date, montant_total, montant_paye', todayStr),
+        this.fetchAllRows('revenus_reparation', 'id, date, montant', todayStr),
+        this.fetchAllRows('depenses', 'id, date, montant', todayStr),
+        this.fetchAllRows('avances', 'id, date, montant', todayStr),
+        this.fetchAllRows('credits', 'id, date, montant', todayStr, q => q.eq('type_credit', 'cash')),
+        this.fetchAllRows('credit_paiements', 'id, date, montant', todayStr)
       ]);
 
-      // Build a caisse map per date
-      const sumByDate = (rows: any[], field: string) => {
+      if (seq !== this.unclosedLoadSeq) return;
+
+      const closedSet = new Set<string>();
+      for (const row of closedRows) {
+        const d = this.normalizeDate(row.date);
+        if (d) closedSet.add(d);
+      }
+
+      const activeDates = new Set<string>();
+      const ventesMap = new Map<string, number>();
+      for (const v of ventesRows) {
+        const d = this.normalizeDate(v.date);
+        if (!d) continue;
+        activeDates.add(d);
+        const total = Number(v.montant_total || 0);
+        const paye = (v.montant_paye !== undefined && v.montant_paye !== null) ? Number(v.montant_paye) : total;
+        ventesMap.set(d, (ventesMap.get(d) || 0) + paye);
+      }
+
+      const sumByDate = (rows: any[]) => {
         const map = new Map<string, number>();
-        (rows || []).forEach((r: any) => {
-          map.set(r.date, (map.get(r.date) || 0) + Number(r[field] || 0));
-        });
+        for (const r of rows) {
+          const d = this.normalizeDate(r.date);
+          if (!d) continue;
+          activeDates.add(d);
+          map.set(d, (map.get(d) || 0) + Number(r.montant || 0));
+        }
         return map;
       };
 
-      const ventesMap   = sumByDate(ventesData.data || [], 'montant_paye');
-      const repMap      = sumByDate(repData.data || [], 'montant');
-      const depMap      = sumByDate(depData.data || [], 'montant');
-      const avancesMap  = sumByDate(avancesData.data || [], 'montant');
-      const creditsMap  = sumByDate(creditsCashData.data || [], 'montant');
-      const paiementsMap = sumByDate(paiementsData.data || [], 'montant');
+      const repMap = sumByDate(repRows);
+      const depMap = sumByDate(depRows);
+      const avancesMap = sumByDate(avancesRows);
+      const creditsMap = sumByDate(creditsCashRows);
+      const paiementsMap = sumByDate(paiementsRows);
 
-      // Active dates = any date with at least some transaction
-      const activeDates = new Set<string>();
-      [ventesMap, repMap, depMap, avancesMap].forEach(m => m.forEach((v, k) => { if (v > 0) activeDates.add(k); }));
-
-      // Unclosed = has activity but no cloture
-      this.unclosedDays = dates
-        .filter(d => activeDates.has(d) && !closedSet.has(d))
+      const unclosed = Array.from(activeDates)
+        .filter(d => d < todayStr && !closedSet.has(d))
+        .sort((a, b) => b.localeCompare(a))
         .map(d => {
           const caisse = (ventesMap.get(d) || 0)
             + (repMap.get(d) || 0)
@@ -358,20 +458,26 @@ export class ClotureComponent implements OnInit {
           return {
             date: d,
             label: new Date(d + 'T12:00:00').toLocaleDateString('ar-MA', {
-              weekday: 'long', day: 'numeric', month: 'long'
+              weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
             }),
             caisse
           };
         });
+
+      this.unclosedDays$.next(unclosed);
     } catch (e) {
-      // Non-critical: unclosed days is a convenience feature, don't crash the page
+      if (seq !== this.unclosedLoadSeq) return;
       console.warn('loadUnclosedDays error (non-critical):', e);
-      this.unclosedDays = [];
+      this.unclosedDays$.next([]);
+    } finally {
+      if (seq === this.unclosedLoadSeq) {
+        this.unclosedLoading$.next(false);
+        this.cdr.detectChanges();
+      }
     }
   }
 
   goToCatchUp(dateStr: string) {
     this.router.navigate(['/cloture'], { queryParams: { date: dateStr } });
-    setTimeout(() => window.location.reload(), 200);
   }
 }
